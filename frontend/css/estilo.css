@@ -1857,6 +1857,7 @@ html[data-theme="dark"] .btn-apagar {
 }
 
 .gols {
+  display: inline-block;
   font-family: var(--fonte-titulo);
   font-size: 3rem;
   line-height: 1;
@@ -4655,4 +4656,281 @@ html[data-theme="dark"] .partida-lances {
 
 .pdf-export .rel-rodape {
   margin-top: 0.35em;
+}
+
+/* ---- Celebração ao vivo (gol / cartão) ---- */
+
+.celebracao-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+}
+
+.celebracao-layer--ativa {
+  opacity: 1;
+  visibility: visible;
+}
+
+.celebracao-burst {
+  position: absolute;
+  inset: 0;
+}
+
+.celebracao-headline {
+  position: absolute;
+  left: 50%;
+  top: 28%;
+  transform: translate(-50%, -40%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  text-align: center;
+  z-index: 2;
+  animation: celebracao-headline 0.7s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+  text-shadow: 0 8px 28px rgba(7, 26, 20, 0.45);
+}
+
+.celebracao-headline strong {
+  font-family: var(--fonte-titulo);
+  font-size: clamp(2.4rem, 12vw, 3.6rem);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 0.95;
+  color: #fff;
+}
+
+.celebracao-headline span {
+  font-family: var(--fonte-corpo);
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.92);
+  max-width: 80vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.celebracao--gol .celebracao-headline strong {
+  color: #b8ffd4;
+}
+
+.celebracao--contra .celebracao-headline strong {
+  color: #d7dde0;
+}
+
+.celebracao--amarelo .celebracao-headline strong {
+  color: #ffe566;
+}
+
+.celebracao--vermelho .celebracao-headline strong {
+  color: #ff8f8f;
+}
+
+.celebracao-bola {
+  position: absolute;
+  left: var(--cx);
+  bottom: -8vh;
+  width: 28px;
+  height: 28px;
+  margin-left: -14px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 32% 28%, #fff 0 18%, transparent 19%),
+    radial-gradient(circle at 50% 50%, #f4f4f4 0 42%, #1a1a1a 43% 48%, #efefef 49%);
+  box-shadow:
+    inset 0 0 0 2px rgba(20, 20, 20, 0.35),
+    0 6px 14px rgba(0, 0, 0, 0.22);
+  transform: translate3d(0, 0, 0) scale(var(--escala, 1));
+  animation: celebracao-bola-pulo var(--dur, 1.2s) cubic-bezier(0.22, 0.82, 0.28, 1) var(--delay, 0s) both;
+  will-change: transform, opacity;
+}
+
+.celebracao--contra .celebracao-bola {
+  filter: grayscale(0.55) brightness(0.9);
+  opacity: 0.9;
+}
+
+.celebracao-faisca {
+  position: absolute;
+  left: 50%;
+  top: 36%;
+  width: var(--tam, 6px);
+  height: var(--tam, 6px);
+  margin: -3px;
+  border-radius: 50%;
+  opacity: 0;
+  animation: celebracao-faisca 0.85s ease-out var(--delay, 0s) both;
+}
+
+.celebracao-faisca--verde {
+  background: #1faa6c;
+  box-shadow: 0 0 10px rgba(31, 170, 108, 0.7);
+}
+
+.celebracao-faisca--cinza {
+  background: #9aa3a8;
+}
+
+.celebracao-faisca--amarelo {
+  background: #f5c518;
+  box-shadow: 0 0 10px rgba(245, 197, 24, 0.65);
+}
+
+.celebracao-faisca--vermelho {
+  background: #d62828;
+  box-shadow: 0 0 10px rgba(214, 40, 40, 0.65);
+}
+
+.celebracao-cartao {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  width: 54px;
+  height: 76px;
+  margin: -38px -27px;
+  border-radius: 6px;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.35);
+  animation: celebracao-cartao-voo 1.05s cubic-bezier(0.18, 0.9, 0.28, 1) both;
+}
+
+.celebracao-cartao--amarelo {
+  background: linear-gradient(160deg, #ffe566, #f5c518 55%, #d4a50a);
+}
+
+.celebracao-cartao--vermelho {
+  background: linear-gradient(160deg, #ff6b6b, #d62828 55%, #9e1515);
+}
+
+.placar.placar-celebra-gol .gols {
+  animation: placar-gol-pop 0.55s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.placar.placar-celebra-cartao {
+  animation: placar-cartao-shake 0.45s ease;
+}
+
+@keyframes celebracao-headline {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -20%) scale(0.72);
+  }
+  55% {
+    opacity: 1;
+    transform: translate(-50%, -48%) scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -40%) scale(1);
+  }
+}
+
+@keyframes celebracao-bola-pulo {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(calc(var(--escala, 1) * 0.4)) rotate(0deg);
+  }
+  12% {
+    opacity: 1;
+  }
+  45% {
+    transform: translate3d(calc(var(--drift, 0px) * 0.45), -62vh, 0) scale(var(--escala, 1))
+      rotate(calc(var(--spin, 360deg) * 0.45));
+  }
+  70% {
+    transform: translate3d(calc(var(--drift, 0px) * 0.75), -28vh, 0) scale(calc(var(--escala, 1) * 0.95))
+      rotate(calc(var(--spin, 360deg) * 0.75));
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--drift, 0px), 12vh, 0) scale(calc(var(--escala, 1) * 0.7))
+      rotate(var(--spin, 360deg));
+  }
+}
+
+@keyframes celebracao-faisca {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.4);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--dx), var(--dy), 0) scale(0.2);
+  }
+}
+
+@keyframes celebracao-cartao-voo {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 40px, 0) rotate(-28deg) scale(0.5);
+  }
+  35% {
+    opacity: 1;
+    transform: translate3d(0, -8px, 0) rotate(8deg) scale(1.12);
+  }
+  70% {
+    transform: translate3d(0, 0, 0) rotate(-4deg) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -18px, 0) rotate(12deg) scale(0.92);
+  }
+}
+
+@keyframes placar-gol-pop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.22);
+    color: var(--verde-vivo);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes placar-cartao-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-4px);
+  }
+  75% {
+    transform: translateX(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .celebracao-bola,
+  .celebracao-faisca,
+  .celebracao-cartao {
+    display: none !important;
+  }
+
+  .celebracao-headline {
+    animation: none;
+    opacity: 1;
+    transform: translate(-50%, -40%);
+  }
+
+  .placar.placar-celebra-gol .gols,
+  .placar.placar-celebra-cartao {
+    animation: none;
+  }
+}
+
+@media print {
+  .celebracao-layer {
+    display: none !important;
+  }
 }

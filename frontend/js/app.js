@@ -2356,6 +2356,16 @@ async function registrarEventoAoVivo(tipo) {
   const clientLanceId = LocalJogo.novoClientLanceId();
   aplicarLanceLocal(partida.id, { ...contexto, clientLanceId });
   toast(tipo === "GOL" ? "Gol!" : tipo === "GOL_CONTRA" ? "Gol contra!" : "Cartão registrado");
+
+  const jogadorNome =
+    (jogadoresDoTime.find((j) => String(j.id) === String(jogadorId)) || {}).nome ||
+    (elencoDoTimeParaLance(partida, timeId).find((j) => String(j.id) === String(jogadorId)) || {}).nome ||
+    "";
+  const timeNome =
+    String(timeId) === String(partida.timeA.id) ? partida.timeA.nome : partida.timeB.nome;
+  if (typeof Celebracao !== "undefined") {
+    Celebracao.disparar({ tipo, jogadorNome, timeNome });
+  }
 }
 
 function aplicarLanceLocal(partidaId, contexto) {
