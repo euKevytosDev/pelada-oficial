@@ -2363,8 +2363,12 @@ async function registrarEventoAoVivo(tipo) {
     "";
   const timeNome =
     String(timeId) === String(partida.timeA.id) ? partida.timeA.nome : partida.timeB.nome;
+  // Placar que aumentou: no gol é o timeId; no gol contra é o adversário do timeId (quem sofreu)
+  const ehTimeA = String(timeId) === String(partida.timeA.id);
+  const ladoGol =
+    tipo === "GOL" ? (ehTimeA ? "A" : "B") : tipo === "GOL_CONTRA" ? (ehTimeA ? "B" : "A") : null;
   if (typeof Celebracao !== "undefined") {
-    Celebracao.disparar({ tipo, jogadorNome, timeNome });
+    Celebracao.disparar({ tipo, jogadorNome, timeNome, ladoGol });
   }
 }
 

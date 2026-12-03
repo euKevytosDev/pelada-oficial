@@ -4731,13 +4731,13 @@ html[data-theme="dark"] .partida-lances {
   color: #ff8f8f;
 }
 
+/* Bolinhas nascem no centro do número do placar que aumentou (left/top inline via JS) */
 .celebracao-bola {
   position: absolute;
-  left: var(--cx);
-  bottom: -8vh;
-  width: 28px;
-  height: 28px;
-  margin-left: -14px;
+  width: var(--tam-bola, 22px);
+  height: var(--tam-bola, 22px);
+  margin-left: calc(var(--tam-bola, 22px) / -2);
+  margin-top: calc(var(--tam-bola, 22px) / -2);
   border-radius: 50%;
   background:
     radial-gradient(circle at 32% 28%, #fff 0 18%, transparent 19%),
@@ -4745,8 +4745,8 @@ html[data-theme="dark"] .partida-lances {
   box-shadow:
     inset 0 0 0 2px rgba(20, 20, 20, 0.35),
     0 6px 14px rgba(0, 0, 0, 0.22);
-  transform: translate3d(0, 0, 0) scale(var(--escala, 1));
-  animation: celebracao-bola-pulo var(--dur, 1.2s) cubic-bezier(0.22, 0.82, 0.28, 1) var(--delay, 0s) both;
+  opacity: 0;
+  animation: celebracao-bola-placar var(--dur, 1.25s) cubic-bezier(0.22, 0.82, 0.28, 1) var(--delay, 0s) both;
   will-change: transform, opacity;
 }
 
@@ -4806,8 +4806,10 @@ html[data-theme="dark"] .partida-lances {
   background: linear-gradient(160deg, #ff6b6b, #d62828 55%, #9e1515);
 }
 
-.placar.placar-celebra-gol .gols {
-  animation: placar-gol-pop 0.55s cubic-bezier(0.2, 0.9, 0.3, 1);
+/* Só o número que aumentou pulsa (não o placar inteiro) */
+.gols.gols-celebra {
+  animation: placar-gol-pop 0.6s cubic-bezier(0.2, 0.9, 0.3, 1);
+  text-shadow: 0 0 18px rgba(31, 170, 108, 0.55);
 }
 
 .placar.placar-celebra-cartao {
@@ -4829,26 +4831,26 @@ html[data-theme="dark"] .partida-lances {
   }
 }
 
-@keyframes celebracao-bola-pulo {
+/* Arco a partir do placar: sobe em leque, perde força e cai girando */
+@keyframes celebracao-bola-placar {
   0% {
     opacity: 0;
-    transform: translate3d(0, 0, 0) scale(calc(var(--escala, 1) * 0.4)) rotate(0deg);
+    transform: translate3d(0, 0, 0) scale(0.35) rotate(0deg);
   }
-  12% {
+  14% {
     opacity: 1;
   }
-  45% {
-    transform: translate3d(calc(var(--drift, 0px) * 0.45), -62vh, 0) scale(var(--escala, 1))
-      rotate(calc(var(--spin, 360deg) * 0.45));
+  38% {
+    transform: translate3d(calc(var(--vx, 0px) * 0.55), var(--vy-up, -90px), 0) scale(1)
+      rotate(calc(var(--spin, 320deg) * 0.5));
   }
-  70% {
-    transform: translate3d(calc(var(--drift, 0px) * 0.75), -28vh, 0) scale(calc(var(--escala, 1) * 0.95))
-      rotate(calc(var(--spin, 360deg) * 0.75));
+  68% {
+    transform: translate3d(calc(var(--vx, 0px) * 0.88), calc(var(--vy-up, -90px) * 0.2), 0) scale(0.96)
+      rotate(calc(var(--spin, 320deg) * 0.8));
   }
   100% {
     opacity: 0;
-    transform: translate3d(var(--drift, 0px), 12vh, 0) scale(calc(var(--escala, 1) * 0.7))
-      rotate(var(--spin, 360deg));
+    transform: translate3d(var(--vx, 0px), var(--vy-down, 240px), 0) scale(0.72) rotate(var(--spin, 320deg));
   }
 }
 
@@ -4923,7 +4925,7 @@ html[data-theme="dark"] .partida-lances {
     transform: translate(-50%, -40%);
   }
 
-  .placar.placar-celebra-gol .gols,
+  .gols.gols-celebra,
   .placar.placar-celebra-cartao {
     animation: none;
   }
