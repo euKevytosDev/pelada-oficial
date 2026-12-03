@@ -82,9 +82,18 @@
     return { x: r.left + r.width / 2, y: r.top + r.height / 2, el };
   }
 
+  const BOLA_SRC = "soccer-ball-svgrepo-com.svg"; // mesma bola dos pênaltis
+
   function criarBola(i, total, origem) {
     const bola = document.createElement("span");
     bola.className = "celebracao-bola";
+    const img = document.createElement("img");
+    img.className = "celebracao-bola-img";
+    img.src = BOLA_SRC;
+    img.alt = "";
+    img.setAttribute("aria-hidden", "true");
+    img.draggable = false;
+    bola.appendChild(img);
     // Espalha em leque a partir do número: -1 (esquerda) .. +1 (direita)
     const spread = total > 1 ? (i / (total - 1)) * 2 - 1 : 0;
     const vx = spread * (55 + Math.random() * 75) + (Math.random() * 24 - 12);
