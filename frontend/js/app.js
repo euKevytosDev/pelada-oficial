@@ -905,11 +905,13 @@ async function atualizarHistoricoHome() {
   const listaHome = document.getElementById("lista-historico-home");
   if (!boxHistorico || !listaHome) return;
 
-  let idAtiva =
-    estado.peladaAtiva?.id ||
-    Number(localStorage.getItem(PELADA_KEY)) ||
-    LocalJogo.obter()?.peladaId ||
-    null;
+  // Só tira do histórico a pelada que está no box Continuar.
+  // Antes usava PELADA_KEY/LocalJogo e, após Finalizar, a súmula sumia do início
+  // (Continuar oculto + ID ainda no localStorage → excluída da lista).
+  let idAtiva = null;
+  if (estado.peladaAtiva?.id && !deveOcultarContinuar(estado.peladaAtiva.id)) {
+    idAtiva = estado.peladaAtiva.id;
+  }
 
   const recentes = peladasParaHistoricoHome(idAtiva);
   if (recentes.length) {
@@ -2894,6 +2896,7 @@ async function encerrarPelada() {
   marcarOcultarContinuar();
 
   LocalJogo.limpar();
+  localStorage.removeItem(PELADA_KEY);
   estado.partidaAtual = null;
   estado.times = [];
   estado.peladaAtiva = null;
