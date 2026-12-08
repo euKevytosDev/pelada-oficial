@@ -2439,6 +2439,8 @@ function aplicarLanceLocal(partidaId, contexto) {
 let sincronizandoJogo = false;
 let syncJogoPendente = false;
 let syncJogoTimer = null;
+/** Após tocar Finalizar: bloqueia sync "durante o jogo" (senão reabre ENCERRADA). */
+let syncJogoBloqueadoPosEncerrar = false;
 
 function peladaIdDoJogoLocal() {
   const local = LocalJogo.obter();
@@ -2460,11 +2462,23 @@ function payloadSyncEncerrarValido(payload) {
   return true;
 }
 
+function cancelarSyncDuranteJogo() {
+  clearTimeout(syncJogoTimer);
+  syncJogoTimer = null;
+  syncJogoPendente = false;
+  syncJogoBloqueadoPosEncerrar = true;
+}
+
 /** Backup no servidor: 1 envio por vez. Se chegar outro no meio, manda o snapshot mais novo em seguida. */
 async function executarSyncJogo() {
+  if (syncJogoBloqueadoPosEncerrar) return false;
   if (!getToken()) return false;
   const peladaId = peladaIdDoJogoLocal();
   if (!peladaId || !LocalJogo.temJogoLocal()) return false;
+  if (foiEncerradaNesteAparelho(peladaId) || syncEncerrarPendentePara(peladaId)) {
+    syncJogoBloqueadoPosEncerrar = true;
+    return false;
+  }
   if (sincronizandoJogo) {
     syncJogoPendente = true;
     return false;
@@ -2472,6 +2486,7 @@ async function executarSyncJogo() {
 
   sincronizandoJogo = true;
   try {
+    if (syncJogoBloqueadoPosEncerrar) return false;
     const payload = payloadSyncDuranteJogo();
     if (!payload) return false;
     await PeladaAPI.sincronizarCompleta(peladaId, payload);
@@ -2480,14 +2495,17 @@ async function executarSyncJogo() {
     return false;
   } finally {
     sincronizandoJogo = false;
-    if (syncJogoPendente) {
+    if (syncJogoPendente && !syncJogoBloqueadoPosEncerrar) {
       syncJogoPendente = false;
       executarSyncJogo().catch(() => {});
+    } else {
+      syncJogoPendente = false;
     }
   }
 }
 
 function sincronizarJogoEmBackground() {
+  if (syncJogoBloqueadoPosEncerrar) return;
   clearTimeout(syncJogoTimer);
   syncJogoTimer = setTimeout(() => {
     executarSyncJogo();
@@ -2495,6 +2513,7 @@ function sincronizarJogoEmBackground() {
 }
 
 async function sincronizarJogoAgora() {
+  if (syncJogoBloqueadoPosEncerrar) return false;
   clearTimeout(syncJogoTimer);
   return executarSyncJogo();
 }
@@ -2502,6 +2521,7 @@ async function sincronizarJogoAgora() {
 /** Um POST único ao fechar a aba — o fetch normal pode morrer no meio. */
 function enviarSyncKeepalive() {
   try {
+    if (syncJogoBloqueadoPosEncerrar) return;
     if (!getToken() || !LocalJogo.temJogoLocal() || sincronizandoJogo) return;
     const peladaId = peladaIdDoJogoLocal();
     const payload = payloadSyncDuranteJogo();
@@ -2885,6 +2905,9 @@ async function encerrarPelada() {
     /* sync completo ainda tenta; backup local já ficou */
   }
 
+  // Para sync de rodada/keepalive que ainda estava no ar — senão reabria a pelada
+  cancelarSyncDuranteJogo();
+
   enfileirarSyncEncerrar({
     peladaId,
     nome: local?.nome || resumo?.pelada?.nome || "Minha pelada",
@@ -3044,6 +3067,7 @@ async function entrarNaHome() {
 }
 
 async function retomarPelada(pelada) {
+  syncJogoBloqueadoPosEncerrar = false;
   estado.peladaId = pelada.id;
   localStorage.setItem(PELADA_KEY, String(pelada.id));
 
@@ -3678,6 +3702,7 @@ document.getElementById("form-nova-pelada").addEventListener("submit", async (e)
   try {
     await comLoading(async () => {
       limparOcultarContinuar();
+      syncJogoBloqueadoPosEncerrar = false;
       const pelada = await PeladaAPI.criar({
         nome: document.getElementById("nome-pelada").value.trim(),
         quantidadeTimes: qtdTimes,

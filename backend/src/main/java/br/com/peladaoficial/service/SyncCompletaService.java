@@ -105,11 +105,14 @@ public class SyncCompletaService {
             if (!jogadores.isEmpty()) {
                 peladaService.substituirElenco(new ArrayList<>(jogadores.values()));
             }
+        } else if (jaEncerrada) {
+            // Sync atrasado do celular (rodada/keepalive) NÃO pode reabrir após Finalizar.
+            // Era isso que deixava a pelada em EM_ANDAMENTO e sumia do início.
+            pelada.setStatus(StatusPelada.ENCERRADA);
         } else if (!times.isEmpty() || !lista(request.getPartidas()).isEmpty()) {
-            // Jogo em andamento (Salvar times / rodadas) — reabre se um "encerrar fantasma" fechou antes
             pelada.setStatus(StatusPelada.EM_ANDAMENTO);
             pelada.setEncerradaEm(null);
-        } else if (!jaEncerrada) {
+        } else {
             pelada.setStatus(StatusPelada.AGUARDANDO);
             pelada.setEncerradaEm(null);
         }
