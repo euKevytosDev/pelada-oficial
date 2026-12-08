@@ -101,6 +101,11 @@ public class PeladaService {
         if (ativas == null || ativas.isEmpty()) return 0;
         LocalDateTime agora = LocalDateTime.now();
         for (Pelada p : ativas) {
+            // Antes só marcava ENCERRADA e o elenco daquele dia (goleiro novo etc.) se perdia.
+            List<Jogador> daPelada = jogadorRepository.findByPeladaIdOrderByNomeAsc(p.getId());
+            if (daPelada != null && !daPelada.isEmpty()) {
+                mesclarElenco(dono, daPelada);
+            }
             p.setStatus(StatusPelada.ENCERRADA);
             p.setEncerradaEm(agora);
         }
@@ -164,6 +169,72 @@ public class PeladaService {
             }
         }
         salvarElencoSnapshot(itens);
+    }
+
+    /** Une nomes no elenco do usuário logado sem apagar quem já estava. */
+    @Transactional
+    public int mesclarElenco(List<Jogador> jogadores) {
+        return mesclarElenco(authSupport.usuarioAtual(), jogadores);
+    }
+
+    /**
+     * Une nomes no elenco da conta sem apagar quem já estava.
+     * Cobre goleiro/jogador novo quando o Finalizar falha ou ao criar nova pelada
+     * (encerra a anterior automaticamente).
+     */
+    @Transactional
+    public int mesclarElenco(Usuario dono, List<Jogador> jogadores) {
+        if (dono == null || jogadores == null || jogadores.isEmpty()) return 0;
+
+        List<ElencoJogador> atual = elencoRepository.findByUsuarioOrderByGoleiroAscNomeAsc(dono);
+        Map<String, ElencoItemRequest> uniao = new LinkedHashMap<>();
+        for (ElencoJogador e : atual) {
+            if (e == null || e.getNome() == null || e.getNome().isBlank()) continue;
+            ElencoItemRequest item = new ElencoItemRequest();
+            item.setNome(e.getNome().trim());
+            item.setGoleiro(Boolean.TRUE.equals(e.getGoleiro()));
+            item.setEstrelas(Boolean.TRUE.equals(e.getGoleiro()) ? 0 : (e.getEstrelas() == null ? 3 : e.getEstrelas()));
+            item.setApto(!Boolean.FALSE.equals(e.getApto()));
+            uniao.put(chaveElenco(item.getNome(), Boolean.TRUE.equals(item.getGoleiro())), item);
+        }
+        int novos = 0;
+        for (Jogador j : jogadores) {
+            if (j == null || j.getNome() == null || j.getNome().isBlank()) continue;
+            String nome = j.getNome().trim();
+            boolean goleiro = Boolean.TRUE.equals(j.getGoleiro());
+            String chave = chaveElenco(nome, goleiro);
+            ElencoItemRequest item = new ElencoItemRequest();
+            item.setNome(nome);
+            item.setGoleiro(goleiro);
+            item.setEstrelas(goleiro ? 0 : (j.getEstrelas() == null ? 3 : j.getEstrelas()));
+            item.setApto(!Boolean.FALSE.equals(j.getApto()));
+            if (!uniao.containsKey(chave)) novos++;
+            uniao.put(chave, item);
+        }
+        if (uniao.isEmpty()) return 0;
+        salvarElencoSnapshotPara(dono, new ArrayList<>(uniao.values()));
+        return novos;
+    }
+
+    private static String chaveElenco(String nome, boolean goleiro) {
+        return nome.toLowerCase(Locale.ROOT) + "|" + goleiro;
+    }
+
+    /** Igual a salvarElencoSnapshot, mas com dono explícito (encerrar ativas no criar). */
+    private int salvarElencoSnapshotPara(Usuario dono, List<ElencoItemRequest> itens) {
+        List<ElencoItemRequest> unicos = deduplicarElenco(itens);
+        List<ElencoJogador> atual = elencoRepository.findByUsuarioOrderByGoleiroAscNomeAsc(dono);
+        if (unicos.isEmpty()) return atual.size();
+
+        elencoRepository.deleteByUsuario(dono);
+        elencoRepository.flush();
+        for (ElencoItemRequest item : unicos) {
+            boolean goleiro = Boolean.TRUE.equals(item.getGoleiro());
+            boolean apto = !Boolean.FALSE.equals(item.getApto());
+            int estrelas = goleiro ? 0 : (item.getEstrelas() == null ? 3 : item.getEstrelas());
+            elencoRepository.save(new ElencoJogador(dono, item.getNome().trim(), estrelas, goleiro, apto));
+        }
+        return unicos.size();
     }
 
     /**

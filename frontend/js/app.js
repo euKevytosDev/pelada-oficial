@@ -3746,7 +3746,16 @@ document.getElementById("form-jogador").addEventListener("submit", async (e) => 
     });
     document.getElementById("nome-jogador").value = "";
     await carregarCadastro();
-    agendarSyncElencoCadastro();
+    // Grava na conta na hora — senão some na próxima pelada se o Finalizar falhar
+    if (getToken()) {
+      try {
+        await enviarElencoConta(LocalJogo.listarJogadores());
+      } catch (_) {
+        agendarSyncElencoCadastro();
+      }
+    } else {
+      agendarSyncElencoCadastro();
+    }
     toast("Jogador adicionado");
   } catch (err) {
     toast(err.message);
@@ -3762,7 +3771,15 @@ document.getElementById("form-goleiro").addEventListener("submit", async (e) => 
     });
     document.getElementById("nome-goleiro").value = "";
     await carregarCadastro();
-    agendarSyncElencoCadastro();
+    if (getToken()) {
+      try {
+        await enviarElencoConta(LocalJogo.listarJogadores());
+      } catch (_) {
+        agendarSyncElencoCadastro();
+      }
+    } else {
+      agendarSyncElencoCadastro();
+    }
     toast("Goleiro adicionado");
   } catch (err) {
     toast(err.message);

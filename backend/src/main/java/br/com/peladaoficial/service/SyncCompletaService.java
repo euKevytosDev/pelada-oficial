@@ -105,16 +105,22 @@ public class SyncCompletaService {
             if (!jogadores.isEmpty()) {
                 peladaService.substituirElenco(new ArrayList<>(jogadores.values()));
             }
-        } else if (jaEncerrada) {
-            // Sync atrasado do celular (rodada/keepalive) NÃO pode reabrir após Finalizar.
-            // Era isso que deixava a pelada em EM_ANDAMENTO e sumia do início.
-            pelada.setStatus(StatusPelada.ENCERRADA);
-        } else if (!times.isEmpty() || !lista(request.getPartidas()).isEmpty()) {
-            pelada.setStatus(StatusPelada.EM_ANDAMENTO);
-            pelada.setEncerradaEm(null);
         } else {
-            pelada.setStatus(StatusPelada.AGUARDANDO);
-            pelada.setEncerradaEm(null);
+            // Durante o jogo: une nomes novos no elenco (goleiro que o pai adiciona toda semana)
+            // sem apagar o restante — mesmo se o Finalizar falhar depois.
+            if (!jogadores.isEmpty()) {
+                peladaService.mesclarElenco(new ArrayList<>(jogadores.values()));
+            }
+            if (jaEncerrada) {
+                // Sync atrasado do celular NÃO pode reabrir após Finalizar.
+                pelada.setStatus(StatusPelada.ENCERRADA);
+            } else if (!times.isEmpty() || !lista(request.getPartidas()).isEmpty()) {
+                pelada.setStatus(StatusPelada.EM_ANDAMENTO);
+                pelada.setEncerradaEm(null);
+            } else {
+                pelada.setStatus(StatusPelada.AGUARDANDO);
+                pelada.setEncerradaEm(null);
+            }
         }
 
         peladaRepository.saveAndFlush(pelada);
