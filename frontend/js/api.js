@@ -215,6 +215,23 @@ async function api(caminho, opcoes = {}) {
   throw ultimoErro || new Error("Servidor indisponível. Tente de novo.");
 }
 
+/** Sync e elenco passam por uma fila única: nunca há duas gravações em voo. */
+let _filaMutacaoSync = Promise.resolve();
+let _mutacoesSyncPendentes = 0;
+
+function emFilaMutacaoSync(fn) {
+  _mutacoesSyncPendentes++;
+  const run = _filaMutacaoSync.then(fn, fn).finally(() => {
+    _mutacoesSyncPendentes--;
+  });
+  _filaMutacaoSync = run.catch(() => {});
+  return run;
+}
+
+function temMutacaoSyncEmVoo() {
+  return _mutacoesSyncPendentes > 0;
+}
+
 const AuthAPI = {
   cadastro: (dados) => api("/auth/cadastro", { method: "POST", body: JSON.stringify(dados), retry: false }),
   login: (dados) => api("/auth/login", { method: "POST", body: JSON.stringify(dados), retry: false }),
@@ -245,7 +262,9 @@ const PeladaAPI = {
   listarElenco: () => api("/peladas/elenco"),
   recuperarElenco: () => api("/peladas/elenco/recuperar", { method: "POST", body: "{}" }),
   salvarElenco: (itens) =>
-    api("/peladas/elenco", { method: "POST", body: JSON.stringify(itens), retry: 3 }),
+    emFilaMutacaoSync(() =>
+      api("/peladas/elenco", { method: "POST", body: JSON.stringify(itens), retry: false })
+    ),
   removerJogador: (peladaId, jogadorId) =>
     api(`/peladas/${peladaId}/jogadores/${jogadorId}`, { method: "DELETE" }),
   sortear: (peladaId) => api(`/peladas/${peladaId}/sortear`, { method: "POST", body: "{}" }),
@@ -266,11 +285,13 @@ const PeladaAPI = {
     }),
   encerrarAtivas: () => api(`/peladas/encerrar-ativas`, { method: "POST", body: "{}" }),
   sincronizarCompleta: (peladaId, dados) =>
-    api(`/peladas/${peladaId}/sincronizar-completa`, {
-      method: "POST",
-      body: JSON.stringify(dados),
-      retry: 4,
-    }),
+    emFilaMutacaoSync(() =>
+      api(`/peladas/${peladaId}/sincronizar-completa`, {
+        method: "POST",
+        body: JSON.stringify(dados),
+        retry: false,
+      })
+    ),
   reabrir: (peladaId) => api(`/peladas/${peladaId}/reabrir`, { method: "POST", body: "{}" }),
   apagar: (peladaId) =>
     api(`/peladas/${peladaId}`, { method: "DELETE", retry: 2 }),

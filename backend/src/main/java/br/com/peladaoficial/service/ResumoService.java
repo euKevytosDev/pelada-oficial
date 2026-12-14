@@ -146,14 +146,15 @@ public class ResumoService {
         List<Map<String, Object>> observacoes = obs.stream().map(this::toObservacaoMap).collect(Collectors.toList());
 
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("pelada", Map.of(
-                "id", pelada.getId(),
-                "nome", pelada.getNome(),
-                "status", pelada.getStatus().name(),
-                "criadaEm", pelada.getCriadaEm() != null ? pelada.getCriadaEm().toString() : null,
-                "encerradaEm", pelada.getEncerradaEm() != null ? pelada.getEncerradaEm().toString() : null,
-                "quantidadeTimes", pelada.getQuantidadeTimes()
-        ));
+        // criadaEm/encerradaEm podem ser null — Map.of não aceita
+        Map<String, Object> peladaMap = new LinkedHashMap<>();
+        peladaMap.put("id", pelada.getId());
+        peladaMap.put("nome", pelada.getNome());
+        peladaMap.put("status", pelada.getStatus() != null ? pelada.getStatus().name() : null);
+        peladaMap.put("criadaEm", pelada.getCriadaEm() != null ? pelada.getCriadaEm().toString() : null);
+        peladaMap.put("encerradaEm", pelada.getEncerradaEm() != null ? pelada.getEncerradaEm().toString() : null);
+        peladaMap.put("quantidadeTimes", pelada.getQuantidadeTimes());
+        body.put("pelada", peladaMap);
         body.put("classificacao", classificacao);
         body.put("times", timesDetalhe);
         body.put("partidas", historico);

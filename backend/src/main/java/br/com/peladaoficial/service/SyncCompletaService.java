@@ -1,12 +1,17 @@
 package br.com.peladaoficial.service;
 
+import br.com.peladaoficial.dto.ElencoItemRequest;
 import br.com.peladaoficial.dto.SyncCompletaRequest;
 import br.com.peladaoficial.model.*;
 import br.com.peladaoficial.repository.*;
 import br.com.peladaoficial.security.AuthSupport;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
@@ -17,6 +22,8 @@ import java.util.*;
  */
 @Service
 public class SyncCompletaService {
+
+    private static final Logger log = LoggerFactory.getLogger(SyncCompletaService.class);
 
     private final PeladaRepository peladaRepository;
     private final JogadorRepository jogadorRepository;
@@ -70,6 +77,12 @@ public class SyncCompletaService {
         boolean encerrar = Boolean.TRUE.equals(request.getEncerrar());
         boolean jaEncerrada = pelada.getStatus() == StatusPelada.ENCERRADA;
 
+        // Não encerra pelada vazia: a súmula ainda está só no celular.
+        if (encerrar && SyncSnapshotGuard.encerrarSemSumula(timesAtuais, partidasAtuais, novosTimes, novasPartidas)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "A súmula ainda não chegou ao servidor. Abra a pelada no celular que jogou e finalize de novo.");
+        }
+
         // Sync mais pobre que o já salvo NÃO pode apagar súmula/partidas.
         boolean maisPobre = SyncSnapshotGuard.maisPobreQueSalvo(
                 partidasAtuais, timesAtuais, jogadoresAtuais,
@@ -96,21 +109,21 @@ public class SyncCompletaService {
 
         jogadorRepository.flush();
 
+        // Elenco da conta: Finalizar substitui; durante o jogo só une nomes novos.
+        // Roda depois do commit, em transação própria — falha no elenco não derruba a súmula.
+        if (!jogadores.isEmpty()) {
+            agendarElencoAposCommit(
+                    authSupport.usuarioAtual().getId(),
+                    PeladaService.itensDeJogadores(jogadores.values()),
+                    encerrar);
+        }
+
         if (encerrar) {
             pelada.setStatus(StatusPelada.ENCERRADA);
             if (pelada.getEncerradaEm() == null) {
                 pelada.setEncerradaEm(LocalDateTime.now());
             }
-            // Só grava elenco se o snapshot trouxe jogadores (não zera a conta)
-            if (!jogadores.isEmpty()) {
-                peladaService.substituirElenco(new ArrayList<>(jogadores.values()));
-            }
         } else {
-            // Durante o jogo: une nomes novos no elenco (goleiro que o pai adiciona toda semana)
-            // sem apagar o restante — mesmo se o Finalizar falhar depois.
-            if (!jogadores.isEmpty()) {
-                peladaService.mesclarElenco(new ArrayList<>(jogadores.values()));
-            }
             if (jaEncerrada) {
                 // Sync atrasado do celular NÃO pode reabrir após Finalizar.
                 pelada.setStatus(StatusPelada.ENCERRADA);
@@ -126,6 +139,26 @@ public class SyncCompletaService {
         peladaRepository.saveAndFlush(pelada);
         // Salvar times / sync durante o jogo: não monta súmula completa (era o maior custo)
         return encerrar ? resumoService.montar(peladaId) : respostaRapida(pelada);
+    }
+
+    private void agendarElencoAposCommit(Long usuarioId, List<ElencoItemRequest> itens, boolean substituir) {
+        Runnable tarefa = () -> {
+            try {
+                peladaService.atualizarElencoConta(usuarioId, itens, substituir);
+            } catch (Exception e) {
+                log.warn("Elenco da conta {} não atualizado após sync: {}", usuarioId, e.toString());
+            }
+        };
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    tarefa.run();
+                }
+            });
+        } else {
+            tarefa.run();
+        }
     }
 
     private Map<String, Object> respostaRapida(Pelada pelada) {

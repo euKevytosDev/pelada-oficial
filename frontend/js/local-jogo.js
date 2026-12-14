@@ -779,8 +779,9 @@ const LocalJogo = (() => {
         golsTimeA: Number(p.golsTimeA) || 0,
         golsTimeB: Number(p.golsTimeB) || 0,
         status: "FINALIZADA",
-        eventos: (p.eventos || []).map((e) => ({
-          clientLanceId: e.clientLanceId || e.id || `cl-${e.tipo}-${Date.now()}`,
+        eventos: (p.eventos || []).map((e, idx) => ({
+          // Precisa ser único e estável por partida (unique partida_id + client_lance_id)
+          clientLanceId: String(e.clientLanceId || e.id || `cl-${p.id}-${idx}-${e.tipo}`),
           tipo: e.tipo,
           timeClientId: String(e.time?.id || e.timeId),
           jogadorClientId: String(e.jogador?.id || e.jogadorId),

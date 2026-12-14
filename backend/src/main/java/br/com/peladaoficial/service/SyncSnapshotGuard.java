@@ -31,4 +31,16 @@ public final class SyncSnapshotGuard {
         }
         return jogadoresAtuais > 0 && novosJogadores == 0 && novasPartidas == 0;
     }
+
+    /**
+     * Encerrar sem times/partidas no payload E sem nada gravado no banco
+     * fecharia uma súmula vazia (o jogo ainda está só no celular).
+     */
+    public static boolean encerrarSemSumula(
+            int timesAtuais,
+            int partidasAtuais,
+            int novosTimes,
+            int novasPartidas) {
+        return novosTimes == 0 && novasPartidas == 0 && timesAtuais == 0 && partidasAtuais == 0;
+    }
 }

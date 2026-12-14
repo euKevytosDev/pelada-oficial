@@ -47,4 +47,20 @@ class SyncSnapshotGuardTest {
     void aceitaAtualizarElencoSemPartidasQuandoNaoHaPartidasSalvas() {
         assertFalse(SyncSnapshotGuard.maisPobreQueSalvo(0, 0, 10, 0, 0, 12));
     }
+
+    @Test
+    void bloqueiaEncerrarVazioQuandoBancoAindaNaoTemSumula() {
+        assertTrue(SyncSnapshotGuard.encerrarSemSumula(0, 0, 0, 0));
+    }
+
+    @Test
+    void permiteEncerrarVazioQuandoBancoJaTemSumula() {
+        assertFalse(SyncSnapshotGuard.encerrarSemSumula(4, 12, 0, 0));
+        assertFalse(SyncSnapshotGuard.encerrarSemSumula(4, 0, 0, 0));
+    }
+
+    @Test
+    void permiteEncerrarComPayloadCompleto() {
+        assertFalse(SyncSnapshotGuard.encerrarSemSumula(0, 0, 4, 12));
+    }
 }

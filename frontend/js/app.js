@@ -417,7 +417,9 @@ function agendarSyncElencoCadastro() {
   salvarElencoLocalBackup(lista);
   clearTimeout(_timerSyncElencoCadastro);
   _timerSyncElencoCadastro = setTimeout(() => {
-    enviarElencoConta(LocalJogo.listarJogadores()).catch(() => {});
+    enviarElencoConta(LocalJogo.listarJogadores()).catch((err) => {
+      console.warn("[elenco] Falha ao salvar elenco na conta (backup local mantido)", err);
+    });
   }, 800);
 }
 
@@ -609,6 +611,11 @@ function deveOcultarContinuar(peladaId) {
  */
 async function garantirEncerradaNoServidor(peladaId) {
   if (!getToken() || peladaId == null) return false;
+  // Payload vazio só é seguro se o servidor já tem times/rodadas desta pelada
+  if (!snapshotConfirmado(peladaId)) {
+    console.warn("[sync] Não encerra pelada", peladaId, "com payload vazio: snapshot não confirmado pelo servidor");
+    return false;
+  }
   try {
     await PeladaAPI.sincronizarCompleta(peladaId, {
       encerrar: true,
@@ -618,6 +625,60 @@ async function garantirEncerradaNoServidor(peladaId) {
       observacoes: [],
     });
     return true;
+  } catch (err) {
+    console.warn("[sync] Falha ao marcar pelada", peladaId, "como encerrada", err);
+    return false;
+  }
+}
+
+/** Sync do jogo que falhou — reenviado quando a rede voltar. */
+const SYNC_JOGO_PENDENTE_KEY = "pelada_sync_jogo_pendente";
+/** IDs de peladas cujo snapshot (times/rodadas) o servidor já confirmou. */
+const SNAPSHOT_CONFIRMADO_KEY = "pelada_snapshot_confirmado_ids";
+
+function marcarSyncJogoPendente(peladaId, err) {
+  try {
+    localStorage.setItem(
+      SYNC_JOGO_PENDENTE_KEY,
+      JSON.stringify({ peladaId, erro: String(err?.message || err || ""), em: Date.now() })
+    );
+  } catch (_) {
+    /* storage cheio */
+  }
+}
+
+function limparSyncJogoPendente(peladaId) {
+  try {
+    const atual = JSON.parse(localStorage.getItem(SYNC_JOGO_PENDENTE_KEY) || "null");
+    if (!atual || String(atual.peladaId) === String(peladaId)) {
+      localStorage.removeItem(SYNC_JOGO_PENDENTE_KEY);
+    }
+  } catch (_) {
+    localStorage.removeItem(SYNC_JOGO_PENDENTE_KEY);
+  }
+}
+
+function temSyncJogoPendente() {
+  return !!localStorage.getItem(SYNC_JOGO_PENDENTE_KEY);
+}
+
+function marcarSnapshotConfirmado(peladaId) {
+  if (peladaId == null) return;
+  try {
+    const ids = JSON.parse(localStorage.getItem(SNAPSHOT_CONFIRMADO_KEY) || "[]");
+    const id = String(peladaId);
+    if (ids.includes(id)) return;
+    ids.push(id);
+    localStorage.setItem(SNAPSHOT_CONFIRMADO_KEY, JSON.stringify(ids.slice(-50)));
+  } catch (_) {
+    localStorage.setItem(SNAPSHOT_CONFIRMADO_KEY, JSON.stringify([String(peladaId)]));
+  }
+}
+
+function snapshotConfirmado(peladaId) {
+  try {
+    const ids = JSON.parse(localStorage.getItem(SNAPSHOT_CONFIRMADO_KEY) || "[]");
+    return ids.includes(String(peladaId));
   } catch (_) {
     return false;
   }
@@ -699,6 +760,8 @@ async function sincronizarEncerrarPendente() {
         continue;
       }
       const resumo = await PeladaAPI.sincronizarCompleta(peladaId, item.payload);
+      marcarSnapshotConfirmado(peladaId);
+      limparSyncJogoPendente(peladaId);
       tirarSyncEncerrarDaFrente();
       marcarPeladaEncerradaLocal(peladaId);
       marcarOcultarContinuar();
@@ -725,6 +788,7 @@ async function sincronizarEncerrarPendente() {
       }
       enviouAlgum = true;
     } catch (err) {
+      console.error("[sync] Falha ao enviar pelada finalizada", item?.peladaId, err);
       const msg = String(err?.message || "").toLowerCase();
       if (msg.includes("já encerrada") || msg.includes("ja encerrada")) {
         try {
@@ -1947,6 +2011,12 @@ async function salvarTimesTemporariamente() {
     sincronizandoJogo = true;
     try {
       await PeladaAPI.sincronizarCompleta(peladaId, payload);
+      marcarSnapshotConfirmado(peladaId);
+      limparSyncJogoPendente(peladaId);
+    } catch (err) {
+      console.error("[sync] Falha ao salvar times da pelada", peladaId, err);
+      marcarSyncJogoPendente(peladaId, err);
+      throw err;
     } finally {
       sincronizandoJogo = false;
       if (syncJogoPendente) {
@@ -2490,8 +2560,14 @@ async function executarSyncJogo() {
     const payload = payloadSyncDuranteJogo();
     if (!payload) return false;
     await PeladaAPI.sincronizarCompleta(peladaId, payload);
+    if ((payload.times || []).length || (payload.partidas || []).length) {
+      marcarSnapshotConfirmado(peladaId);
+    }
+    limparSyncJogoPendente(peladaId);
     return true;
-  } catch (_) {
+  } catch (err) {
+    console.error("[sync] Falha ao sincronizar pelada", peladaId, err);
+    marcarSyncJogoPendente(peladaId, err);
     return false;
   } finally {
     sincronizandoJogo = false;
@@ -2523,6 +2599,8 @@ function enviarSyncKeepalive() {
   try {
     if (syncJogoBloqueadoPosEncerrar) return;
     if (!getToken() || !LocalJogo.temJogoLocal() || sincronizandoJogo) return;
+    // Não concorre com sync/elenco ainda em voo na fila
+    if (typeof temMutacaoSyncEmVoo === "function" && temMutacaoSyncEmVoo()) return;
     const peladaId = peladaIdDoJogoLocal();
     const payload = payloadSyncDuranteJogo();
     if (!peladaId || !payload || typeof API_BASE === "undefined") return;
@@ -3676,6 +3754,7 @@ setTimeout(() => {
 window.addEventListener("online", () => {
   sincronizarApaguesPendentes().catch(() => {});
   sincronizarEncerrarPendente().catch(() => {});
+  if (temSyncJogoPendente()) console.info("[sync] Rede voltou — reenviando sync pendente");
   sincronizarJogoEmBackground();
 });
 
