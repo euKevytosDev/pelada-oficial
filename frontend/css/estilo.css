@@ -1588,14 +1588,17 @@ input:focus, select:focus, textarea:focus {
   text-align: center;
 }
 
+/* Fica sobre o topo verde-escuro da súmula: texto claro em placa translúcida */
 .status-sync-fim.enviando {
-  background: rgba(31, 170, 108, 0.12);
-  color: var(--verde-campo);
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #e8fff1;
 }
 
 .status-sync-fim.ok {
-  background: rgba(31, 170, 108, 0.18);
-  color: var(--verde-campo);
+  background: rgba(61, 255, 142, 0.16);
+  border: 1px solid rgba(61, 255, 142, 0.35);
+  color: #d9ffe9;
 }
 
 .status-sync-fim.erro {
@@ -1790,6 +1793,113 @@ html[data-theme="dark"] .btn-apagar {
   display: grid;
   gap: 10px;
   margin-top: 18px;
+}
+
+/* Home / Elenco: segmento sobre a faixa verde do topo */
+.nav-home {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  margin: 0 0 14px;
+  border-radius: 999px;
+  background: rgba(7, 26, 20, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.nav-home-btn {
+  min-height: 44px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(232, 255, 241, 0.78);
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.nav-home-btn.ativo {
+  background: var(--verde-vivo);
+  color: #fff;
+  box-shadow: 0 6px 16px rgba(31, 170, 108, 0.35);
+}
+
+.nav-home-btn:active {
+  transform: scale(0.98);
+}
+
+.aviso-sumula-pendente {
+  border: 1px solid rgba(245, 197, 24, 0.55);
+  background: linear-gradient(180deg, rgba(245, 197, 24, 0.14), var(--bg-card));
+}
+
+.aviso-sumula-titulo {
+  margin: 0;
+  font-weight: 800;
+  color: var(--texto);
+}
+
+.aviso-sumula-pendente .dica {
+  text-align: left;
+  margin: 6px 0 12px;
+  color: var(--texto);
+  opacity: 0.8;
+}
+
+.aviso-sumula-acoes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.aviso-elenco-pelada {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(245, 197, 24, 0.18);
+  color: var(--texto);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+#tela-elenco .contadores-elenco {
+  margin: 18px 0 0;
+}
+
+.acoes-elenco {
+  position: sticky;
+  bottom: 12px;
+  z-index: 5;
+}
+
+.status-elenco {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  text-align: center;
+  font-size: 0.85rem;
+  font-weight: 600;
+  background: var(--bg-card);
+  border: 1px solid var(--linha);
+  color: var(--texto);
+}
+
+.status-elenco.sujo {
+  border-color: rgba(245, 197, 24, 0.6);
+}
+
+.status-elenco.ok {
+  border-color: rgba(31, 170, 108, 0.6);
+  color: var(--verde-vivo);
+}
+
+.status-elenco.offline,
+.status-elenco.erro {
+  border-color: rgba(214, 40, 40, 0.45);
 }
 
 .grade-times.cinco-times .time-card h3 {

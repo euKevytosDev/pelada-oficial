@@ -167,17 +167,19 @@ public class PeladaService {
     /**
      * Elenco da conta após o commit do sync, em transação própria:
      * falha aqui nunca desfaz partidas/times/jogadores da pelada.
-     * substituir=true no Finalizar; false durante o jogo (só une nomes novos).
+     * Sempre une (não substitui): quem foi cadastrado na aba Elenco durante o jogo
+     * não some no Finalizar. Remoções chegam por "removidos".
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void atualizarElencoConta(Long usuarioId, List<ElencoItemRequest> itens, boolean substituir) {
+    public void atualizarElencoConta(Long usuarioId, List<ElencoItemRequest> itens, List<ElencoItemRequest> removidos) {
         if (usuarioId == null || itens == null || itens.isEmpty()) return;
-        Usuario dono = travarElencoDoUsuario(usuarioId);
-        if (substituir) {
-            salvarElencoSnapshotPara(dono, itens);
-        } else {
-            mesclarItens(dono, itens);
-        }
+        mesclarItens(travarElencoDoUsuario(usuarioId), itens, removidos);
+    }
+
+    /** Une jogadores da pelada no elenco do usuário logado; devolve o total do elenco. */
+    @Transactional
+    public int mesclarElencoConta(List<ElencoItemRequest> itens, List<ElencoItemRequest> removidos) {
+        return mesclarItens(authSupport.usuarioAtual(), itens, removidos);
     }
 
     public static List<ElencoItemRequest> itensDeJogadores(Collection<Jogador> jogadores) {
@@ -203,10 +205,10 @@ public class PeladaService {
     @Transactional
     public int mesclarElenco(Usuario dono, List<Jogador> jogadores) {
         if (dono == null || jogadores == null || jogadores.isEmpty()) return 0;
-        return mesclarItens(dono, itensDeJogadores(jogadores));
+        return mesclarItens(dono, itensDeJogadores(jogadores), List.of());
     }
 
-    private int mesclarItens(Usuario dono, List<ElencoItemRequest> novos) {
+    private int mesclarItens(Usuario dono, List<ElencoItemRequest> novos, List<ElencoItemRequest> removidos) {
         // Lock antes de ler: senão duas gravações leem o mesmo "atual" e uma perde nomes
         Usuario travado = travarElencoDoUsuario(dono.getId());
         List<ElencoJogador> atual = elencoRepository.findByUsuarioOrderByGoleiroAscNomeAsc(travado);
@@ -220,15 +222,21 @@ public class PeladaService {
             item.setApto(!Boolean.FALSE.equals(e.getApto()));
             uniao.put(chaveElenco(item.getNome(), Boolean.TRUE.equals(item.getGoleiro())), item);
         }
-        int adicionados = 0;
-        for (ElencoItemRequest item : deduplicarElenco(novos)) {
-            String chave = chaveElenco(item.getNome(), Boolean.TRUE.equals(item.getGoleiro()));
-            if (!uniao.containsKey(chave)) adicionados++;
-            uniao.put(chave, item);
+        Set<String> ignorar = new HashSet<>();
+        if (removidos != null) {
+            for (ElencoItemRequest r : removidos) {
+                if (r == null || r.getNome() == null || r.getNome().isBlank()) continue;
+                ignorar.add(chaveElenco(r.getNome().trim(), Boolean.TRUE.equals(r.getGoleiro())));
+            }
         }
-        if (uniao.isEmpty()) return 0;
+        for (ElencoItemRequest item : deduplicarElenco(novos == null ? List.of() : novos)) {
+            uniao.put(chaveElenco(item.getNome(), Boolean.TRUE.equals(item.getGoleiro())), item);
+        }
+        uniao.keySet().removeAll(ignorar);
+        // Lista vazia não zera o elenco (mesma proteção do POST /elenco)
+        if (uniao.isEmpty()) return atual.size();
         salvarElencoSnapshotPara(travado, new ArrayList<>(uniao.values()));
-        return adicionados;
+        return uniao.size();
     }
 
     private static String chaveElenco(String nome, boolean goleiro) {

@@ -18,7 +18,7 @@
       } catch (_) { }
     })();
   </script>
-  <link rel="stylesheet" href="css/estilo.css?v=20261203b" />
+  <link rel="stylesheet" href="css/estilo.css?v=20261214b" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -75,6 +75,11 @@
     </header>
 
     <main id="conteudo">
+      <nav class="nav-home oculto" id="nav-home" aria-label="Navegação principal">
+        <button type="button" class="nav-home-btn" data-nav="tela-inicio">Home</button>
+        <button type="button" class="nav-home-btn" data-nav="tela-elenco">Elenco</button>
+      </nav>
+
       <section class="tela ativa" id="tela-auth">
         <div class="hero-copy">
           <p>Entre na sua conta para não perder a pelada no meio do jogo.</p>
@@ -144,6 +149,14 @@
       <section class="tela" id="tela-inicio">
         <div class="hero-copy">
           <p>Monte os times, sorteie equilibrado e marque o jogo ao vivo.</p>
+        </div>
+        <div id="box-sumula-pendente" class="card-form aviso-sumula-pendente oculto" role="status">
+          <p class="aviso-sumula-titulo">Súmula pendente de envio</p>
+          <p class="dica" id="txt-sumula-pendente"></p>
+          <div class="aviso-sumula-acoes">
+            <button type="button" class="btn btn-secundario" id="btn-ver-sumula-pendente">Ver súmula</button>
+            <button type="button" class="btn btn-principal" id="btn-enviar-sumula-pendente">Enviar agora</button>
+          </div>
         </div>
         <div id="box-continuar" class="card-form oculto">
           <p class="continuar-txt">Você tem uma pelada em andamento.</p>
@@ -465,6 +478,47 @@
         </div>
       </section>
 
+      <section class="tela" id="tela-elenco">
+        <p class="dica">Jogadores e goleiros da sua conta. Eles já vêm carregados quando você começa uma pelada no Home.</p>
+        <p class="aviso-elenco-pelada oculto" id="aviso-elenco-pelada">
+          Há uma pelada em andamento neste celular. O que você salvar aqui vale a partir da próxima pelada;
+          a de hoje continua com a lista dela.
+        </p>
+        <form id="form-elenco-jogador" class="card-form">
+          <label>
+            Nome do jogador de linha
+            <input type="text" id="elenco-nome-jogador" placeholder="Ex: Kevin" maxlength="80" required />
+          </label>
+          <label>
+            Estrelas (1 a 10)
+            <div class="estrelas nivel-10" id="elenco-seletor-estrelas" role="group" aria-label="Nível de 1 a 10"></div>
+            <span class="nivel-num" id="elenco-nivel-num">5 ★</span>
+          </label>
+          <button type="submit" class="btn btn-principal">Adicionar jogador</button>
+        </form>
+
+        <form id="form-elenco-goleiro" class="card-form">
+          <label>
+            Nome do goleiro
+            <input type="text" id="elenco-nome-goleiro" placeholder="Ex: Fabão" maxlength="80" required />
+          </label>
+          <button type="submit" class="btn btn-secundario">Adicionar goleiro</button>
+        </form>
+
+        <p class="contadores-elenco" id="elenco-contadores">0 jogadores · 0 goleiros · 0 aptos</p>
+
+        <h2 class="lista-titulo">Jogadores</h2>
+        <ul class="lista" id="elenco-lista-jogadores"></ul>
+
+        <h2 class="lista-titulo">Goleiros</h2>
+        <ul class="lista" id="elenco-lista-goleiros"></ul>
+
+        <div class="acoes-fixas acoes-elenco">
+          <p class="status-elenco oculto" id="elenco-status" role="status" aria-live="polite"></p>
+          <button type="button" class="btn btn-principal" id="btn-salvar-elenco">Salvar elenco</button>
+        </div>
+      </section>
+
       <section class="tela" id="tela-jogadores">
         <button type="button" class="btn-voltar-suave btn-cancelar-pelada" id="btn-cancelar-pelada">Cancelar
           pelada</button>
@@ -687,7 +741,7 @@
   </div>
 
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="js/api.js?v=20261214a"></script>
+  <script src="js/api.js?v=20261214b"></script>
   <script src="js/config.js?v=20261028g"></script>
   <script src="js/play-billing.js?v=20260915d"></script>
   <script src="js/plano.js?v=20260915j"></script>
@@ -699,7 +753,7 @@
   <script src="js/sumula-manual.js?v=20261019a"></script>
   <script src="js/penaltis.js?v=20261006b"></script>
   <script src="js/celebracao.js?v=20261203b"></script>
-  <script src="js/app.js?v=20261214a"></script>
+  <script src="js/app.js?v=20261214b"></script>
 </body>
 
 </html>

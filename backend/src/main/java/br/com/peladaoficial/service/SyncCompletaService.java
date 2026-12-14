@@ -16,6 +16,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Recria uma pelada a partir do snapshot local do cliente em uma única transação.
@@ -109,13 +111,16 @@ public class SyncCompletaService {
 
         jogadorRepository.flush();
 
-        // Elenco da conta: Finalizar substitui; durante o jogo só une nomes novos.
+        // Elenco da conta: une os jogadores da pelada, sem os que o usuário removeu.
         // Roda depois do commit, em transação própria — falha no elenco não derruba a súmula.
         if (!jogadores.isEmpty()) {
+            List<ElencoItemRequest> removidos = request.getElencoRemovidos() != null
+                    ? new ArrayList<>(request.getElencoRemovidos())
+                    : List.of();
             agendarElencoAposCommit(
                     authSupport.usuarioAtual().getId(),
                     PeladaService.itensDeJogadores(jogadores.values()),
-                    encerrar);
+                    removidos);
         }
 
         if (encerrar) {
@@ -141,10 +146,10 @@ public class SyncCompletaService {
         return encerrar ? resumoService.montar(peladaId) : respostaRapida(pelada);
     }
 
-    private void agendarElencoAposCommit(Long usuarioId, List<ElencoItemRequest> itens, boolean substituir) {
+    private void agendarElencoAposCommit(Long usuarioId, List<ElencoItemRequest> itens, List<ElencoItemRequest> removidos) {
         Runnable tarefa = () -> {
             try {
-                peladaService.atualizarElencoConta(usuarioId, itens, substituir);
+                peladaService.atualizarElencoConta(usuarioId, itens, removidos);
             } catch (Exception e) {
                 log.warn("Elenco da conta {} não atualizado após sync: {}", usuarioId, e.toString());
             }
@@ -153,13 +158,20 @@ public class SyncCompletaService {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
-                    tarefa.run();
+                    // Fora da thread da requisição: a resposta do sync não espera o elenco
+                    ELENCO_EXECUTOR.execute(tarefa);
                 }
             });
         } else {
-            tarefa.run();
+            ELENCO_EXECUTOR.execute(tarefa);
         }
     }
+
+    private static final ExecutorService ELENCO_EXECUTOR = Executors.newFixedThreadPool(2, r -> {
+        Thread t = new Thread(r, "elenco-pos-sync");
+        t.setDaemon(true);
+        return t;
+    });
 
     private Map<String, Object> respostaRapida(Pelada pelada) {
         Map<String, Object> out = new HashMap<>();
