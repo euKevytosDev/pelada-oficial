@@ -5,7 +5,6 @@ import br.com.peladaoficial.dto.AtualizarJogadorRequest;
 import br.com.peladaoficial.dto.AtualizarTimeRequest;
 import br.com.peladaoficial.dto.CriarPeladaRequest;
 import br.com.peladaoficial.dto.ElencoItemRequest;
-import br.com.peladaoficial.dto.ElencoMesclarRequest;
 import br.com.peladaoficial.dto.MoverJogadorRequest;
 import br.com.peladaoficial.dto.ObservacaoRequest;
 import br.com.peladaoficial.dto.SyncCompletaRequest;
@@ -100,14 +99,6 @@ public class PeladaController {
         int salvos = peladaService.salvarElencoSnapshot(itens);
         return Map.of("salvos", salvos);
     }
-
-    /** Une jogadores da pelada no elenco da conta (sem apagar), respeitando removidos. */
-    @PostMapping("/elenco/mesclar")
-    public Map<String, Object> mesclarElenco(@Valid @RequestBody ElencoMesclarRequest request) {
-        int total = peladaService.mesclarElencoConta(request.getItens(), request.getRemovidos());
-        return Map.of("total", total);
-    }
-
     @GetMapping("/{id}")
     public Map<String, Object> buscar(@PathVariable Long id) {
         return toPeladaMap(peladaService.buscar(id));

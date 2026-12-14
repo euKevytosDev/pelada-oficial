@@ -19,8 +19,6 @@ public class SyncCompletaRequest {
     private List<TimeSync> times;
     private List<PartidaSync> partidas;
     private List<ObservacaoSync> observacoes;
-    /** Tirados do elenco da conta: não voltam ao elenco mesmo estando nesta pelada. */
-    private List<ElencoItemRequest> elencoRemovidos;
 
     @Getter
     @Setter

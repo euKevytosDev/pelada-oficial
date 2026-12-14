@@ -265,14 +265,6 @@ const PeladaAPI = {
     emFilaMutacaoSync(() =>
       api("/peladas/elenco", { method: "POST", body: JSON.stringify(itens), retry: false })
     ),
-  mesclarElenco: (itens, removidos) =>
-    emFilaMutacaoSync(() =>
-      api("/peladas/elenco/mesclar", {
-        method: "POST",
-        body: JSON.stringify({ itens, removidos: removidos || [] }),
-        retry: false,
-      })
-    ),
   removerJogador: (peladaId, jogadorId) =>
     api(`/peladas/${peladaId}/jogadores/${jogadorId}`, { method: "DELETE" }),
   sortear: (peladaId) => api(`/peladas/${peladaId}/sortear`, { method: "POST", body: "{}" }),

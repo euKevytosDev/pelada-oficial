@@ -317,92 +317,27 @@ function deduplicarElencoLocal(jogadores) {
   return [...mapa.values()];
 }
 
+/**
+ * Elenco salvo na aba Elenco para começar a pelada. Só leitura: servidor, senão o
+ * backup local desta conta. O fluxo da pelada nunca grava o elenco da conta.
+ */
 async function carregarElencoParaNovaPelada() {
-  // Só o backup DESTA conta (nunca o legado global de outro usuário).
-  // Não chama /elenco/recuperar aqui: isso trazia de volta quem o usuário apagou
-  // (pelada antiga com mais nomes sobrescrevia o elenco atual).
   const backup = lerElencoLocalBackup();
-  // Elenco salvo sem rede ainda não chegou: o celular tem a versão mais nova
-  if (temElencoPendente() && backup.length) {
-    reenviarElencoPendente().catch(() => {});
-    return backup;
-  }
+  // Salvamento da aba Elenco ainda não chegou ao servidor: o celular tem a versão mais nova
+  if (temElencoPendente() && backup.length) return backup;
   try {
-    const elenco = await PeladaAPI.listarElenco();
-    let lista = deduplicarElencoLocal(
-      (Array.isArray(elenco) ? elenco : elenco?.jogadores || []).map((j) => ({
-        nome: j.nome,
-        estrelas: j.estrelas,
-        goleiro: !!j.goleiro,
-        apto: !(j.apto === false || j.apto === "false"),
-      }))
-    );
-    lista = mesclarAptoDoBackup(lista, backup);
+    const lista = mapearElencoServidor(await PeladaAPI.listarElenco());
     if (lista.length) {
       salvarElencoLocalBackup(lista);
       return lista;
     }
-    // Servidor vazio: tenta recuperar só nesse caso; senão usa backup desta conta
-    try {
-      const recuperado = await PeladaAPI.recuperarElenco();
-      lista = deduplicarElencoLocal(
-        (Array.isArray(recuperado) ? recuperado : recuperado?.jogadores || []).map((j) => ({
-          nome: j.nome,
-          estrelas: j.estrelas,
-          goleiro: !!j.goleiro,
-          apto: !(j.apto === false || j.apto === "false"),
-        }))
-      );
-      if (lista.length) {
-        salvarElencoLocalBackup(lista);
-        return lista;
-      }
-    } catch (_) {
-      /* segue para backup */
-    }
-    if (backup.length) {
-      try {
-        await enviarElencoConta(backup);
-      } catch (_) {
-        /* usa local mesmo assim */
-      }
-      return backup;
-    }
-  } catch (_) {
-    /* cai no backup local desta conta */
+  } catch (err) {
+    console.warn("[elenco] Falha ao ler elenco da conta; usando o deste celular", err);
   }
   return backup;
 }
 
-/** Mantém inaptos do backup quando o servidor ainda não trouxe o campo certo. */
-function mesclarAptoDoBackup(lista, backup) {
-  if (!lista?.length) return backup || [];
-  if (!backup?.length) return lista;
-  const mapa = new Map(
-    backup.map((b) => [`${String(b.nome).trim().toLowerCase()}|${!!b.goleiro}`, b.apto !== false])
-  );
-  return lista.map((j) => {
-    if (j.apto === false) return j;
-    const chave = `${String(j.nome).trim().toLowerCase()}|${!!j.goleiro}`;
-    if (mapa.has(chave) && mapa.get(chave) === false) {
-      return { ...j, apto: false };
-    }
-    return j;
-  });
-}
-
-function elencoDoPayload(payload) {
-  return deduplicarElencoLocal(
-    (payload?.jogadores || []).map((j) => ({
-      nome: j.nome,
-      estrelas: j.goleiro ? 0 : Number(j.estrelas) || 3,
-      goleiro: !!j.goleiro,
-      apto: j.apto !== false,
-    }))
-  );
-}
-
-/** Envia o elenco da conta (substitui o anterior no servidor). */
+/** Envia o elenco da conta (substitui o anterior no servidor). Só a aba Elenco chama. */
 async function enviarElencoConta(jogadores) {
   const itens = deduplicarElencoLocal(jogadores).map((j) => ({
     nome: j.nome,
@@ -416,12 +351,9 @@ async function enviarElencoConta(jogadores) {
   return true;
 }
 
-/* ---------- elenco da conta: removidos e envio pendente ---------- */
+/* ---------- elenco da conta: envio pendente da aba Elenco ---------- */
 
-const ELENCO_REMOVIDOS_PREFIX = "pelada_elenco_removidos_u_";
 const ELENCO_PENDENTE_PREFIX = "pelada_elenco_pendente_u_";
-/** Por quanto tempo um nome removido não volta pelo sync de uma pelada. */
-const ELENCO_REMOVIDO_VALIDADE_MS = 30 * 24 * 60 * 60 * 1000;
 
 function chaveDaConta(prefixo) {
   const u = getUsuario();
@@ -430,61 +362,6 @@ function chaveDaConta(prefixo) {
 
 function chaveNomeElenco(nome, goleiro) {
   return `${String(nome || "").trim().toLowerCase()}|${!!goleiro}`;
-}
-
-function lerRemovidosElenco() {
-  const key = chaveDaConta(ELENCO_REMOVIDOS_PREFIX);
-  if (!key) return {};
-  try {
-    const mapa = JSON.parse(localStorage.getItem(key) || "{}") || {};
-    const limite = Date.now() - ELENCO_REMOVIDO_VALIDADE_MS;
-    const vivos = {};
-    Object.entries(mapa).forEach(([chave, r]) => {
-      if (r && Number(r.em) >= limite) vivos[chave] = r;
-    });
-    return vivos;
-  } catch (_) {
-    return {};
-  }
-}
-
-function gravarRemovidosElenco(mapa) {
-  const key = chaveDaConta(ELENCO_REMOVIDOS_PREFIX);
-  if (!key) return;
-  try {
-    localStorage.setItem(key, JSON.stringify(mapa));
-  } catch (_) {
-    /* storage cheio */
-  }
-}
-
-function marcarRemovidoElenco(jogador) {
-  if (!jogador?.nome) return;
-  const mapa = lerRemovidosElenco();
-  mapa[chaveNomeElenco(jogador.nome, jogador.goleiro)] = {
-    nome: String(jogador.nome).trim(),
-    goleiro: !!jogador.goleiro,
-    em: Date.now(),
-  };
-  gravarRemovidosElenco(mapa);
-}
-
-function desmarcarRemovidoElenco(jogador) {
-  if (!jogador?.nome) return;
-  const mapa = lerRemovidosElenco();
-  const chave = chaveNomeElenco(jogador.nome, jogador.goleiro);
-  if (!mapa[chave]) return;
-  delete mapa[chave];
-  gravarRemovidosElenco(mapa);
-}
-
-function removidosElencoParaEnvio() {
-  return Object.values(lerRemovidosElenco()).map((r) => ({ nome: r.nome, goleiro: !!r.goleiro }));
-}
-
-function semRemovidosElenco(lista) {
-  const mapa = lerRemovidosElenco();
-  return (lista || []).filter((j) => !mapa[chaveNomeElenco(j.nome, j.goleiro)]);
 }
 
 function marcarElencoPendente() {
@@ -502,29 +379,7 @@ function temElencoPendente() {
   return !!(key && localStorage.getItem(key));
 }
 
-/**
- * Jogadores da pelada → elenco da conta, sem apagar quem já estava (ex.: cadastrado na aba Elenco).
- * Quem o usuário removeu fica de fora, mesmo se ainda estiver na pelada de hoje.
- */
-async function mesclarElencoConta(jogadores) {
-  const itens = semRemovidosElenco(deduplicarElencoLocal(jogadores));
-  const mapa = new Map(lerElencoLocalBackup().map((j) => [chaveNomeElenco(j.nome, j.goleiro), j]));
-  itens.forEach((j) => mapa.set(chaveNomeElenco(j.nome, j.goleiro), j));
-  salvarElencoLocalBackup(semRemovidosElenco([...mapa.values()]));
-
-  const removidos = removidosElencoParaEnvio();
-  if (!getToken() || (!itens.length && !removidos.length)) return false;
-  try {
-    await PeladaAPI.mesclarElenco(itens, removidos);
-    return true;
-  } catch (err) {
-    // Backup local já tem a versão nova: reenvia inteiro quando a rede voltar
-    marcarElencoPendente();
-    throw err;
-  }
-}
-
-/** Salvamento do elenco que não chegou ao servidor: sobe o backup local inteiro. */
+/** Salvar da aba Elenco que não chegou ao servidor: sobe o backup local inteiro. */
 let _reenvioElencoPendente = null;
 function reenviarElencoPendente() {
   if (!getToken() || !temElencoPendente()) return Promise.resolve(false);
@@ -547,30 +402,6 @@ function reenviarElencoPendente() {
       _reenvioElencoPendente = null;
     });
   return _reenvioElencoPendente;
-}
-
-/** Sync do elenco só no sorteio — não a cada edição de jogador. */
-async function sincronizarElencoNoSorteio() {
-  if (!getToken()) return;
-  try {
-    await mesclarElencoConta(LocalJogo.listarJogadores());
-  } catch (err) {
-    console.warn("[elenco] Falha ao enviar elenco no sorteio (backup local mantido)", err);
-  }
-}
-
-/** Sobe o cadastro para a conta (outro celular em Continuar pega da nuvem). */
-let _timerSyncElencoCadastro = null;
-function agendarSyncElencoCadastro() {
-  if (!getToken()) return;
-  const lista = LocalJogo.listarJogadores();
-  if (!lista.length) return;
-  clearTimeout(_timerSyncElencoCadastro);
-  _timerSyncElencoCadastro = setTimeout(() => {
-    mesclarElencoConta(LocalJogo.listarJogadores()).catch((err) => {
-      console.warn("[elenco] Falha ao salvar elenco na conta (backup local mantido)", err);
-    });
-  }, 800);
 }
 
 /**
@@ -966,10 +797,7 @@ async function enviarFilaEncerrar() {
         tirarSyncEncerrarDaFrente();
         continue;
       }
-      const resumo = await PeladaAPI.sincronizarCompleta(peladaId, {
-        ...item.payload,
-        elencoRemovidos: removidosElencoParaEnvio(),
-      });
+      const resumo = await PeladaAPI.sincronizarCompleta(peladaId, item.payload);
       marcarSnapshotConfirmado(peladaId);
       limparSyncJogoPendente(peladaId);
       tirarSyncEncerrarDaFrente();
@@ -1000,10 +828,6 @@ async function enviarFilaEncerrar() {
     } catch (err) {
       console.error("[sync] Falha ao enviar pelada finalizada", item?.peladaId, err);
       const msg = String(err?.message || "").toLowerCase();
-      // Elenco não espera a súmula: sobe sozinho (ou fica pendente no backup local)
-      mesclarElencoConta(elencoDoPayload(item.payload)).catch((e) => {
-        console.warn("[elenco] Elenco do Finalizar ficou pendente", e);
-      });
       if (msg.includes("já encerrada") || msg.includes("ja encerrada")) {
         tirarSyncEncerrarDaFrente();
         enviouAlgum = true;
@@ -1243,7 +1067,7 @@ function montarSeletorEstrelas(boxId = "seletor-estrelas", numId = "nivel-num", 
 /* ---------- aba Elenco (elenco da conta, sem criar pelada) ---------- */
 
 /** Rascunho em memória: não toca em pelada_jogo_local_v4 (pelada em andamento fica intacta). */
-const elencoEdicao = { lista: [], removidos: [], sujo: false, seq: 0 };
+const elencoEdicao = { lista: [], sujo: false, seq: 0 };
 
 function escHtml(texto) {
   return String(texto ?? "").replace(
@@ -1255,7 +1079,6 @@ function escHtml(texto) {
 function prepararElencoEdicao(lista) {
   elencoEdicao.seq = 0;
   elencoEdicao.lista = deduplicarElencoLocal(lista).map((j) => ({ ...j, id: `ee-${++elencoEdicao.seq}` }));
-  elencoEdicao.removidos = [];
   elencoEdicao.sujo = false;
 }
 
@@ -1390,7 +1213,6 @@ function adicionarNoElencoEdicao({ nome, estrelas, goleiro }) {
     goleiro: !!goleiro,
     apto: true,
   });
-  elencoEdicao.removidos = elencoEdicao.removidos.filter((r) => chaveNomeElenco(r.nome, r.goleiro) !== chave);
   marcarElencoEdicaoSujo();
   renderElencoEdicao();
   toast(`${goleiro ? "Goleiro" : "Jogador"} adicionado — toque em Salvar elenco`);
@@ -1415,13 +1237,11 @@ async function acaoListaElenco(e) {
       toast("Já existe alguém com esse nome no elenco");
       return;
     }
-    if (mudouNome) elencoEdicao.removidos.push({ nome: jogador.nome, goleiro: jogador.goleiro });
     jogador.nome = dados.nome.trim();
     if (!jogador.goleiro && dados.estrelas) jogador.estrelas = Number(dados.estrelas);
   } else {
     if (!confirm(`Tirar ${jogador.nome} do elenco da conta?`)) return;
     elencoEdicao.lista = elencoEdicao.lista.filter((j) => j !== jogador);
-    elencoEdicao.removidos.push({ nome: jogador.nome, goleiro: jogador.goleiro });
   }
   marcarElencoEdicaoSujo();
   renderElencoEdicao();
@@ -1437,9 +1257,6 @@ async function salvarElencoEdicao() {
   }
   // 1) Celular primeiro: vale mesmo se a rede cair agora
   salvarElencoLocalBackup(itens);
-  elencoEdicao.removidos.forEach(marcarRemovidoElenco);
-  itens.forEach(desmarcarRemovidoElenco);
-  elencoEdicao.removidos = [];
   elencoEdicao.sujo = false;
   marcarElencoPendente();
 
@@ -1698,22 +1515,15 @@ function renderListasCadastro(todos) {
 async function alternarApto(jogadorId, aptoAtual) {
   LocalJogo.atualizarJogador(jogadorId, { apto: !aptoAtual });
   await carregarCadastro();
-  agendarSyncElencoCadastro();
   toast(!aptoAtual ? "Marcado como apto" : "Marcado como inapto (fora do sorteio)");
 }
 
 async function apagarJogador(jogadorId) {
-  const ok = confirm("Apagar esta pessoa da lista?");
+  const ok = confirm("Tirar esta pessoa da pelada de hoje?");
   if (!ok) return;
-  const removido = LocalJogo.listarJogadores().find((j) => String(j.id) === String(jogadorId));
   LocalJogo.removerJogador(jogadorId);
   await carregarCadastro();
-  // Marca como removido: o sync da pelada não traz o nome de volta ao elenco da conta
-  if (removido) marcarRemovidoElenco(removido);
-  mesclarElencoConta(LocalJogo.listarJogadores()).catch((err) => {
-    console.warn("[elenco] Remoção ficou pendente (backup local mantido)", err);
-  });
-  toast("Removido da lista");
+  toast("Removido desta pelada");
 }
 
 function pedirEdicaoJogador(jogador) {
@@ -1795,14 +1605,8 @@ async function editarJogador(jogadorId) {
   const dados = await pedirEdicaoJogador(jogador);
   if (!dados) return;
 
-  // Renomear: o nome antigo sai do elenco da conta em vez de virar duplicata
-  if (chaveNomeElenco(dados.nome, jogador.goleiro) !== chaveNomeElenco(jogador.nome, jogador.goleiro)) {
-    marcarRemovidoElenco(jogador);
-    desmarcarRemovidoElenco({ nome: dados.nome, goleiro: jogador.goleiro });
-  }
   LocalJogo.atualizarJogador(jogadorId, dados);
   await carregarCadastro();
-  agendarSyncElencoCadastro();
   toast("Atualizado");
 }
 
@@ -2413,8 +2217,6 @@ async function sortearTimes() {
   estado.goleiros = LocalJogo.listarGoleiros();
   renderTimes(times);
   mostrarTela("tela-times");
-  // Elenco da conta = snapshot deste momento (inclui apto/inapto)
-  sincronizarElencoNoSorteio();
   // Times: só sobem no "Salvar times" (evita sync pesado duplicado e demora)
   const todos = LocalJogo.listarJogadores();
   const inaptos = todos.filter((j) => j.apto === false).length;
@@ -2971,7 +2773,6 @@ function payloadSyncDuranteJogo() {
   // Sem times e sem rodadas: não manda — sync vazio apagava súmula no servidor
   if (!(payload.partidas || []).length && !(payload.times || []).length) return null;
   if (!(payload.jogadores || []).length) return null;
-  payload.elencoRemovidos = removidosElencoParaEnvio();
   return payload;
 }
 
@@ -3466,12 +3267,7 @@ async function encerrarPelada() {
   mostrarTela("tela-fim");
   toast("Pelada encerrada — súmula pronta");
 
-  const envioSumula = sincronizarEncerrarPendente();
-  // Elenco em paralelo, depois da fila já gravada: não atrasa nem bloqueia a súmula
-  mesclarElencoConta(elencoDoPayload(payload)).catch((err) => {
-    console.warn("[elenco] Elenco do Finalizar ficou pendente", err);
-  });
-  await envioSumula;
+  await sincronizarEncerrarPendente();
   await encerrarResiduosAtivosNoServidor().catch(() => {});
 }
 
@@ -3509,28 +3305,8 @@ async function entrarNaHome() {
   sincronizarApaguesPendentes().catch(() => {});
   // Espera a fila de Finalizar: se concluiu, some Continuar e vira súmula no histórico
   await sincronizarEncerrarPendente().catch(() => {});
-  // Cadastro local em andamento: sobe o elenco para outro celular poder Continuar
-  const localCadastro = LocalJogo.obter();
-  if (
-    getToken() &&
-    localCadastro?.peladaId &&
-    (localCadastro.status === "AGUARDANDO" || !(localCadastro.times || []).length) &&
-    (localCadastro.jogadores || []).length
-  ) {
-    agendarSyncElencoCadastro();
-  }
-  // Elenco salvo sem rede: sobe antes de qualquer leitura do servidor sobrescrever o backup
-  if (temElencoPendente()) {
-    reenviarElencoPendente().catch(() => {});
-  } else if (getToken()) {
-    // Tenta restaurar elenco se foi zerado por encerrar fantasma (só restaura se vazio)
-    PeladaAPI.recuperarElenco()
-      .then((elenco) => {
-        const lista = Array.isArray(elenco) ? elenco : [];
-        if (lista.length) salvarElencoLocalBackup(lista);
-      })
-      .catch(() => {});
-  }
+  // Salvar da aba Elenco que ficou sem rede: sobe agora
+  if (temElencoPendente()) reenviarElencoPendente().catch(() => {});
   const box = document.getElementById("box-continuar");
   const boxHistorico = document.getElementById("box-historico-recente");
   const listaHome = document.getElementById("lista-historico-home");
@@ -4257,7 +4033,6 @@ document.getElementById("form-nova-pelada").addEventListener("submit", async (e)
         jogadores,
       });
       const todos = await carregarCadastro();
-      agendarSyncElencoCadastro();
       mostrarTela("tela-jogadores");
       const inaptos = todos.filter((j) => j.apto === false).length;
       if (todos.length) {
@@ -4284,16 +4059,9 @@ document.getElementById("form-jogador").addEventListener("submit", async (e) => 
       estrelas: estado.estrelasSelecionadas,
       goleiro: false,
     });
-    desmarcarRemovidoElenco({ nome, goleiro: false });
     document.getElementById("nome-jogador").value = "";
     await carregarCadastro();
-    // Grava na conta na hora — senão some na próxima pelada se o Finalizar falhar
-    try {
-      await mesclarElencoConta(LocalJogo.listarJogadores());
-    } catch (err) {
-      console.warn("[elenco] Jogador novo ficou pendente (backup local mantido)", err);
-    }
-    toast("Jogador adicionado");
+    toast("Jogador adicionado nesta pelada");
   } catch (err) {
     toast(err.message);
   }
@@ -4304,15 +4072,9 @@ document.getElementById("form-goleiro").addEventListener("submit", async (e) => 
   try {
     const nome = document.getElementById("nome-goleiro").value.trim();
     LocalJogo.adicionarJogador({ nome, goleiro: true });
-    desmarcarRemovidoElenco({ nome, goleiro: true });
     document.getElementById("nome-goleiro").value = "";
     await carregarCadastro();
-    try {
-      await mesclarElencoConta(LocalJogo.listarJogadores());
-    } catch (err) {
-      console.warn("[elenco] Goleiro novo ficou pendente (backup local mantido)", err);
-    }
-    toast("Goleiro adicionado");
+    toast("Goleiro adicionado nesta pelada");
   } catch (err) {
     toast(err.message);
   }

@@ -19,7 +19,6 @@ import br.com.peladaoficial.repository.UsuarioRepository;
 import br.com.peladaoficial.security.AuthSupport;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -106,11 +105,6 @@ public class PeladaService {
         if (ativas == null || ativas.isEmpty()) return 0;
         LocalDateTime agora = LocalDateTime.now();
         for (Pelada p : ativas) {
-            // Antes só marcava ENCERRADA e o elenco daquele dia (goleiro novo etc.) se perdia.
-            List<Jogador> daPelada = jogadorRepository.findByPeladaIdOrderByNomeAsc(p.getId());
-            if (daPelada != null && !daPelada.isEmpty()) {
-                mesclarElenco(dono, daPelada);
-            }
             p.setStatus(StatusPelada.ENCERRADA);
             p.setEncerradaEm(agora);
         }
@@ -146,43 +140,13 @@ public class PeladaService {
         }
     }
 
-    /** Salva o elenco atual da pelada na conta (substitui o anterior). */
-    @Transactional
-    public void salvarElencoDaPelada(Long peladaId) {
-        buscar(peladaId);
-        List<Jogador> jogadores = jogadorRepository.findByPeladaIdOrderByNomeAsc(peladaId);
-        // Nunca apaga o elenco da conta ao encerrar pelada vazia/fantasma
-        if (jogadores == null || jogadores.isEmpty()) {
-            return;
-        }
-        substituirElenco(jogadores);
-    }
-
-    /** Substitui o elenco permanente da conta pelos jogadores informados. */
-    @Transactional
-    public void substituirElenco(List<Jogador> jogadores) {
-        salvarElencoSnapshotPara(authSupport.usuarioAtual(), itensDeJogadores(jogadores));
-    }
-
-    /**
-     * Elenco da conta após o commit do sync, em transação própria:
-     * falha aqui nunca desfaz partidas/times/jogadores da pelada.
-     * Sempre une (não substitui): quem foi cadastrado na aba Elenco durante o jogo
-     * não some no Finalizar. Remoções chegam por "removidos".
+    /*
+     * Elenco da conta (elenco_jogadores) só é gravado pela aba Elenco:
+     * POST /elenco (salvar) e POST /elenco/recuperar (lista vazia).
+     * Nada do fluxo da pelada (sync, sortear, encerrar, criar) escreve aqui.
      */
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void atualizarElencoConta(Long usuarioId, List<ElencoItemRequest> itens, List<ElencoItemRequest> removidos) {
-        if (usuarioId == null || itens == null || itens.isEmpty()) return;
-        mesclarItens(travarElencoDoUsuario(usuarioId), itens, removidos);
-    }
 
-    /** Une jogadores da pelada no elenco do usuário logado; devolve o total do elenco. */
-    @Transactional
-    public int mesclarElencoConta(List<ElencoItemRequest> itens, List<ElencoItemRequest> removidos) {
-        return mesclarItens(authSupport.usuarioAtual(), itens, removidos);
-    }
-
-    public static List<ElencoItemRequest> itensDeJogadores(Collection<Jogador> jogadores) {
+    private static List<ElencoItemRequest> itensDeJogadores(Collection<Jogador> jogadores) {
         List<ElencoItemRequest> itens = new ArrayList<>();
         if (jogadores == null) return itens;
         for (Jogador j : jogadores) {
@@ -196,51 +160,6 @@ public class PeladaService {
             itens.add(item);
         }
         return itens;
-    }
-
-    /**
-     * Une nomes no elenco da conta sem apagar quem já estava.
-     * Usado ao criar nova pelada (encerra a anterior automaticamente).
-     */
-    @Transactional
-    public int mesclarElenco(Usuario dono, List<Jogador> jogadores) {
-        if (dono == null || jogadores == null || jogadores.isEmpty()) return 0;
-        return mesclarItens(dono, itensDeJogadores(jogadores), List.of());
-    }
-
-    private int mesclarItens(Usuario dono, List<ElencoItemRequest> novos, List<ElencoItemRequest> removidos) {
-        // Lock antes de ler: senão duas gravações leem o mesmo "atual" e uma perde nomes
-        Usuario travado = travarElencoDoUsuario(dono.getId());
-        List<ElencoJogador> atual = elencoRepository.findByUsuarioOrderByGoleiroAscNomeAsc(travado);
-        Map<String, ElencoItemRequest> uniao = new LinkedHashMap<>();
-        for (ElencoJogador e : atual) {
-            if (e == null || e.getNome() == null || e.getNome().isBlank()) continue;
-            ElencoItemRequest item = new ElencoItemRequest();
-            item.setNome(e.getNome().trim());
-            item.setGoleiro(Boolean.TRUE.equals(e.getGoleiro()));
-            item.setEstrelas(Boolean.TRUE.equals(e.getGoleiro()) ? 0 : (e.getEstrelas() == null ? 3 : e.getEstrelas()));
-            item.setApto(!Boolean.FALSE.equals(e.getApto()));
-            uniao.put(chaveElenco(item.getNome(), Boolean.TRUE.equals(item.getGoleiro())), item);
-        }
-        Set<String> ignorar = new HashSet<>();
-        if (removidos != null) {
-            for (ElencoItemRequest r : removidos) {
-                if (r == null || r.getNome() == null || r.getNome().isBlank()) continue;
-                ignorar.add(chaveElenco(r.getNome().trim(), Boolean.TRUE.equals(r.getGoleiro())));
-            }
-        }
-        for (ElencoItemRequest item : deduplicarElenco(novos == null ? List.of() : novos)) {
-            uniao.put(chaveElenco(item.getNome(), Boolean.TRUE.equals(item.getGoleiro())), item);
-        }
-        uniao.keySet().removeAll(ignorar);
-        // Lista vazia não zera o elenco (mesma proteção do POST /elenco)
-        if (uniao.isEmpty()) return atual.size();
-        salvarElencoSnapshotPara(travado, new ArrayList<>(uniao.values()));
-        return uniao.size();
-    }
-
-    private static String chaveElenco(String nome, boolean goleiro) {
-        return nome.toLowerCase(Locale.ROOT) + "|" + goleiro;
     }
 
     /** SELECT ... FOR UPDATE na conta: uma gravação de elenco por usuário de cada vez. */
@@ -300,41 +219,23 @@ public class PeladaService {
         return new ArrayList<>(porChave.values());
     }
 
-    @Transactional
+    /** Só leitura (criar pelada também chama): duplicatas antigas são escondidas, não regravadas. */
+    @Transactional(readOnly = true)
     public List<ElencoJogador> listarElenco() {
-        Usuario dono = authSupport.usuarioAtual();
-        List<ElencoJogador> atual = elencoRepository.findByUsuarioOrderByGoleiroAscNomeAsc(dono);
-
-        if (atual.isEmpty()) {
-            // Recuperação: elenco vazio → restaura da pelada com mais jogadores
-            List<ElencoJogador> recuperado = recuperarElencoDasPeladas(dono);
-            if (!recuperado.isEmpty()) return recuperado;
-            return List.of();
+        List<ElencoJogador> atual = elencoRepository.findByUsuarioOrderByGoleiroAscNomeAsc(authSupport.usuarioAtual());
+        Map<String, ElencoJogador> unicos = new LinkedHashMap<>();
+        for (ElencoJogador e : atual) {
+            if (e == null || e.getNome() == null || e.getNome().isBlank()) continue;
+            unicos.putIfAbsent(e.getNome().trim().toLowerCase(Locale.ROOT) + "|" + Boolean.TRUE.equals(e.getGoleiro()), e);
         }
-
-        // Limpa duplicatas antigas (ex.: corrida de sync) na próxima leitura
-        if (temDuplicataElenco(atual)) {
-            List<ElencoItemRequest> limpos = atual.stream().map(e -> {
-                ElencoItemRequest item = new ElencoItemRequest();
-                item.setNome(e.getNome());
-                item.setEstrelas(e.getEstrelas());
-                item.setGoleiro(Boolean.TRUE.equals(e.getGoleiro()));
-                item.setApto(!Boolean.FALSE.equals(e.getApto()));
-                return item;
-            }).toList();
-            salvarElencoSnapshot(limpos);
-            return elencoRepository.findByUsuarioOrderByGoleiroAscNomeAsc(dono);
-        }
-
-        return atual;
+        return new ArrayList<>(unicos.values());
     }
 
     /**
      * Busca em todas as peladas da conta a lista com mais jogadores e restaura no elenco.
-     * Cobre o caso de encerrar fantasma ter zerado o elenco permanente.
+     * Só pela aba Elenco (POST /elenco/recuperar) quando o elenco da conta está vazio.
      */
-    @Transactional
-    public List<ElencoJogador> recuperarElencoDasPeladas(Usuario dono) {
+    private List<ElencoJogador> recuperarElencoDasPeladas(Usuario dono) {
         List<Pelada> peladas = peladaRepository.findByUsuarioOrderByCriadaEmDesc(dono);
         List<Jogador> melhor = List.of();
         for (Pelada p : peladas) {
@@ -345,7 +246,7 @@ public class PeladaService {
             }
         }
         if (melhor.isEmpty()) return List.of();
-        substituirElenco(melhor);
+        salvarElencoSnapshotPara(dono, itensDeJogadores(melhor));
         return elencoRepository.findByUsuarioOrderByGoleiroAscNomeAsc(dono);
     }
 
@@ -361,16 +262,6 @@ public class PeladaService {
             return atual;
         }
         return recuperarElencoDasPeladas(dono);
-    }
-
-    private boolean temDuplicataElenco(List<ElencoJogador> lista) {
-        Set<String> vistos = new HashSet<>();
-        for (ElencoJogador e : lista) {
-            if (e.getNome() == null) continue;
-            String chave = e.getNome().trim().toLowerCase(Locale.ROOT) + "|" + Boolean.TRUE.equals(e.getGoleiro());
-            if (!vistos.add(chave)) return true;
-        }
-        return false;
     }
 
     @Transactional(readOnly = true)
@@ -788,8 +679,6 @@ public class PeladaService {
         Pelada pelada = buscar(peladaId);
         pelada.setStatus(StatusPelada.ENCERRADA);
         pelada.setEncerradaEm(LocalDateTime.now());
-        // guarda nomes + estrelas para a próxima pelada
-        salvarElencoDaPelada(peladaId);
         return pelada;
     }
 

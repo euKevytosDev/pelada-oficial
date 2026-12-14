@@ -1,31 +1,23 @@
 package br.com.peladaoficial.service;
 
-import br.com.peladaoficial.dto.ElencoItemRequest;
 import br.com.peladaoficial.dto.SyncCompletaRequest;
 import br.com.peladaoficial.model.*;
 import br.com.peladaoficial.repository.*;
 import br.com.peladaoficial.security.AuthSupport;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.*;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /**
  * Recria uma pelada a partir do snapshot local do cliente em uma única transação.
+ * Não grava o elenco da conta: isso é só da aba Elenco.
  */
 @Service
 public class SyncCompletaService {
-
-    private static final Logger log = LoggerFactory.getLogger(SyncCompletaService.class);
 
     private final PeladaRepository peladaRepository;
     private final JogadorRepository jogadorRepository;
@@ -33,7 +25,6 @@ public class SyncCompletaService {
     private final PartidaRepository partidaRepository;
     private final EventoPartidaRepository eventoRepository;
     private final ObservacaoPeladaRepository observacaoRepository;
-    private final PeladaService peladaService;
     private final ResumoService resumoService;
     private final AuthSupport authSupport;
     private final AssinaturaService assinaturaService;
@@ -44,7 +35,6 @@ public class SyncCompletaService {
                                PartidaRepository partidaRepository,
                                EventoPartidaRepository eventoRepository,
                                ObservacaoPeladaRepository observacaoRepository,
-                               PeladaService peladaService,
                                ResumoService resumoService,
                                AuthSupport authSupport,
                                AssinaturaService assinaturaService) {
@@ -54,7 +44,6 @@ public class SyncCompletaService {
         this.partidaRepository = partidaRepository;
         this.eventoRepository = eventoRepository;
         this.observacaoRepository = observacaoRepository;
-        this.peladaService = peladaService;
         this.resumoService = resumoService;
         this.authSupport = authSupport;
         this.assinaturaService = assinaturaService;
@@ -111,18 +100,6 @@ public class SyncCompletaService {
 
         jogadorRepository.flush();
 
-        // Elenco da conta: une os jogadores da pelada, sem os que o usuário removeu.
-        // Roda depois do commit, em transação própria — falha no elenco não derruba a súmula.
-        if (!jogadores.isEmpty()) {
-            List<ElencoItemRequest> removidos = request.getElencoRemovidos() != null
-                    ? new ArrayList<>(request.getElencoRemovidos())
-                    : List.of();
-            agendarElencoAposCommit(
-                    authSupport.usuarioAtual().getId(),
-                    PeladaService.itensDeJogadores(jogadores.values()),
-                    removidos);
-        }
-
         if (encerrar) {
             pelada.setStatus(StatusPelada.ENCERRADA);
             if (pelada.getEncerradaEm() == null) {
@@ -145,33 +122,6 @@ public class SyncCompletaService {
         // Salvar times / sync durante o jogo: não monta súmula completa (era o maior custo)
         return encerrar ? resumoService.montar(peladaId) : respostaRapida(pelada);
     }
-
-    private void agendarElencoAposCommit(Long usuarioId, List<ElencoItemRequest> itens, List<ElencoItemRequest> removidos) {
-        Runnable tarefa = () -> {
-            try {
-                peladaService.atualizarElencoConta(usuarioId, itens, removidos);
-            } catch (Exception e) {
-                log.warn("Elenco da conta {} não atualizado após sync: {}", usuarioId, e.toString());
-            }
-        };
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    // Fora da thread da requisição: a resposta do sync não espera o elenco
-                    ELENCO_EXECUTOR.execute(tarefa);
-                }
-            });
-        } else {
-            ELENCO_EXECUTOR.execute(tarefa);
-        }
-    }
-
-    private static final ExecutorService ELENCO_EXECUTOR = Executors.newFixedThreadPool(2, r -> {
-        Thread t = new Thread(r, "elenco-pos-sync");
-        t.setDaemon(true);
-        return t;
-    });
 
     private Map<String, Object> respostaRapida(Pelada pelada) {
         Map<String, Object> out = new HashMap<>();
