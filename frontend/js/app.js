@@ -3665,11 +3665,11 @@ function registrarBotaoVoltarAndroid() {
   CapApp.addListener("backButton", () => {
     const tela = telaAtivaId();
 
-    // Partida ao vivo: mesma proteção do botão Voltar da tela
+    // Partida ao vivo: não cancela a rodada. Minimiza e mantém o jogo no celular.
     if (tela === "tela-partida") {
-      voltarDaPartidaComSeguranca().catch((err) => {
-        toast(err?.message || "Não deu para sair da partida");
-      });
+      if (typeof CapApp.minimizeApp === "function") {
+        CapApp.minimizeApp();
+      }
       return;
     }
 
@@ -4198,56 +4198,6 @@ async function cancelarPeladaEmCadastro() {
   await entrarNaHome();
   toast("Pelada cancelada");
 }
-
-async function voltarDaPartidaComSeguranca() {
-  const partida = estado.partidaAtual;
-  const eventos = partida?.eventos || [];
-  const gols = (Number(partida?.golsTimeA) || 0) + (Number(partida?.golsTimeB) || 0);
-  const temLance = eventos.length > 0 || gols > 0;
-
-  if (temLance) {
-    const ok = confirm(
-      "Sair cancela esta partida em andamento (placar e cartões desta rodada).\n\nAs rodadas já finalizadas ficam salvas."
-    );
-    if (!ok) return;
-  }
-
-  pausarCrono(0);
-  pausarCrono(1);
-  persistirCronometro(true);
-
-  await comLoading(async () => {
-    if (partida?.id) {
-      if (String(partida.id).startsWith("lp-") || partida._local) {
-        LocalJogo.cancelarPartidaLocal(partida.id);
-      } else {
-        await PeladaAPI.cancelarPartida(partida.id);
-      }
-      estado.partidaAtual = null;
-    }
-
-    const finalizadas = LocalJogo.obter()?.rodadasFinalizadas || [];
-
-    if (finalizadas.length) {
-      await irParaClassificacao();
-      toast("Voltou à classificação");
-    } else {
-      const times = LocalJogo.listarTimes();
-      estado.times = times;
-      renderTimes(times);
-      mostrarTela("tela-times");
-      toast("Voltou aos times");
-    }
-  }, "Saindo da partida...");
-}
-
-document.getElementById("btn-voltar-partida")?.addEventListener("click", async () => {
-  try {
-    await voltarDaPartidaComSeguranca();
-  } catch (err) {
-    toast(err.message || "Não deu para sair da partida");
-  }
-});
 
 document.getElementById("btn-tabela-ao-vivo")?.addEventListener("click", () => {
   abrirTabelaAoVivo();
