@@ -41,16 +41,253 @@ function getUsuario() {
   }
 }
 
+/** Quem usou este celular por último. Sobrevive ao logout: é o que diz de quem são os dados antigos. */
+const DONO_KEY = "pelada_usuario_id_ativo";
+
+/**
+ * Armazenamento por conta: cada chave vira `<base>_u_<usuario.id>`.
+ * Regra geral: nada que não foi lido ou confirmado é apagado; o que não dá para ler vai para a quarentena.
+ */
+const Cofre = (() => {
+  /** Chaves que eram globais. As "dicas" só ajustam a tela e podem ser refeitas. */
+  const DADOS = ["pelada_jogo_local_v4", "pelada_jogo_local_v3", "pelada_sync_encerrar_pendente"];
+  const DICAS = [
+    "pelada_apagar_pendente",
+    "pelada_sync_jogo_pendente",
+    "pelada_ids_encerradas_local",
+    "pelada_ocultar_continuar",
+    "pelada_snapshot_confirmado_ids",
+    "pelada_criar_chave",
+  ];
+  const SEM_DONO = "_sem_dono";
+  const QUARENTENA = "pelada_quarentena_u_";
+  /** Conteúdo ilegível que não coube na quarentena: ninguém grava por cima. */
+  const bloqueadas = new Set();
+
+  function conta() {
+    const id = getUsuario()?.id;
+    return id == null || id === "" ? null : String(id);
+  }
+
+  function chave(base, dono = conta()) {
+    return dono ? `${base}_u_${dono}` : null;
+  }
+
+  function donoDosLegados() {
+    return localStorage.getItem(DONO_KEY) || conta();
+  }
+
+  function avisar(tipo) {
+    if (typeof aoProblemaDeArmazenamento === "function") aoProblemaDeArmazenamento(tipo);
+  }
+
+  function escreverConfirmando(nome, valor) {
+    localStorage.setItem(nome, valor);
+    if (localStorage.getItem(nome) !== valor) throw new Error("Gravação não confirmada");
+  }
+
+  /**
+   * Troca o conteúdo de `origem` por `resto` e guarda `valor` em `destino`. Se não couber em
+   * dobro, libera a origem antes de copiar; se ainda assim falhar, devolve tudo como estava.
+   */
+  function transferir(origem, destino, valor, resto = null) {
+    const original = localStorage.getItem(origem);
+    const deixarResto = () =>
+      resto === null ? localStorage.removeItem(origem) : escreverConfirmando(origem, resto);
+    try {
+      escreverConfirmando(destino, valor);
+      deixarResto();
+      return true;
+    } catch (_) {
+      try {
+        localStorage.removeItem(destino);
+        deixarResto();
+        escreverConfirmando(destino, valor);
+        return true;
+      } catch (err) {
+        localStorage.removeItem(destino);
+        if (original !== null) localStorage.setItem(origem, original);
+        console.error("[armazenamento] Sem espaço para mover", origem, err);
+        return false;
+      }
+    }
+  }
+
+  /** Chave da conta ou, se a migração não coube, a global. */
+  function ondeEsta(base, dono) {
+    const nome = chave(base, dono);
+    return localStorage.getItem(nome) === null && localStorage.getItem(base) !== null ? base : nome;
+  }
+
+  /** Guarda `ruim` como estava. Devolve false (e bloqueia a chave) se não houve espaço. */
+  function quarentenar(base, { ruim, motivo, resto = null, dono = conta(), origem = ondeEsta(base, dono) }) {
+    const destino = `${QUARENTENA}${dono || "sem_dono"}__${base}__${motivo}__${Date.now()}-${Math.random()
+      .toString(36)
+      .slice(2, 7)}`;
+    const ok = transferir(origem, destino, ruim, resto);
+    if (ok) bloqueadas.delete(origem);
+    else bloqueadas.add(origem);
+    console.error(`[armazenamento] ${base}: ${motivo}`, ok ? `guardado em ${destino}` : "sem espaço para a cópia");
+    avisar(ok ? "quarentena" : "cota");
+    return ok;
+  }
+
+  /** Migração controlada: a chave global vai para o dono conhecido, nunca para quem acabou de entrar. */
+  function isolarLegado(base) {
+    const raw = localStorage.getItem(base);
+    if (raw === null) return;
+    const dono = donoDosLegados();
+    const dica = DICAS.includes(base);
+    if (!dono && dica) {
+      localStorage.removeItem(base);
+      return;
+    }
+    const destino = dono ? chave(base, dono) : base + SEM_DONO;
+    const atual = localStorage.getItem(destino);
+    if (atual === null) transferir(base, destino, raw);
+    else if (atual === raw || dica) localStorage.removeItem(base);
+    else quarentenar(base, { ruim: raw, motivo: "conflito", dono, origem: base });
+  }
+
+  function isolarLegados() {
+    [...DADOS, ...DICAS].forEach(isolarLegado);
+  }
+
+  /** Se a migração não coube, lê a chave global, mas só quando ela é desta conta. */
+  function ler(base, dono = conta()) {
+    if (!dono) return null;
+    isolarLegado(base);
+    const raw = localStorage.getItem(chave(base, dono));
+    if (raw !== null) return raw;
+    return donoDosLegados() === dono ? localStorage.getItem(base) : null;
+  }
+
+  /** Lança erro se não gravou. O valor anterior continua intacto. */
+  function gravar(base, valor, { dono = conta(), avisarFalha = true } = {}) {
+    if (!dono) throw new Error("Entre na conta para salvar neste celular");
+    const nome = chave(base, dono);
+    try {
+      if (bloqueadas.has(nome) || bloqueadas.has(base)) throw new Error("Conteúdo danificado ainda sem cópia");
+      escreverConfirmando(nome, valor);
+    } catch (err) {
+      console.error("[armazenamento] Não gravou", nome, err);
+      if (avisarFalha) avisar("cota");
+      throw new Error("Memória do celular cheia: não deu para salvar. Libere espaço e tente de novo.");
+    }
+    if (donoDosLegados() === dono) localStorage.removeItem(base);
+  }
+
+  /** Para dados que não podem travar a tela: avisa e devolve false se não coube. */
+  function tentar(base, valor, dono = conta()) {
+    try {
+      gravar(base, valor, { dono });
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function tentarChave(nome, valor) {
+    try {
+      localStorage.setItem(nome, valor);
+      return true;
+    } catch (err) {
+      console.error("[armazenamento] Não gravou", nome, err);
+      avisar("cota");
+      return false;
+    }
+  }
+
+  function remover(base, dono = conta()) {
+    if (!dono) return;
+    const nome = chave(base, dono);
+    if (bloqueadas.has(nome) || bloqueadas.has(base)) return;
+    localStorage.removeItem(nome);
+    if (donoDosLegados() === dono) localStorage.removeItem(base);
+  }
+
+  /** Lista em JSON. Ilegível: quarentena (ou recomeça, se for só dica de tela). */
+  function lerLista(base, dono = conta()) {
+    const raw = ler(base, dono);
+    if (raw === null) return [];
+    try {
+      const lista = JSON.parse(raw);
+      if (Array.isArray(lista)) return lista;
+    } catch (_) {
+      /* tratado abaixo */
+    }
+    if (DICAS.includes(base)) remover(base, dono);
+    else quarentenar(base, { ruim: raw, motivo: "corrompido", dono });
+    return [];
+  }
+
+  function listarQuarentena(dono = conta()) {
+    if (!dono) return [];
+    const prefixo = `${QUARENTENA}${dono}__`;
+    const nomes = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const nome = localStorage.key(i);
+      if (nome?.startsWith(prefixo)) nomes.push(nome);
+    }
+    return nomes.sort().map((nome) => {
+      const [base, motivo] = nome.slice(prefixo.length).split("__");
+      return { nome, base, motivo, conteudo: localStorage.getItem(nome) };
+    });
+  }
+
+  function descartarQuarentena(dono = conta()) {
+    listarQuarentena(dono).forEach((q) => localStorage.removeItem(q.nome));
+  }
+
+  function lerSemDono(base) {
+    return localStorage.getItem(base + SEM_DONO);
+  }
+
+  /** Só chamar depois que o servidor confirmar que a pelada é desta conta. */
+  function adotarSemDono(base, dono = conta()) {
+    const raw = lerSemDono(base);
+    if (raw === null || !dono) return false;
+    if (localStorage.getItem(chave(base, dono)) === null) {
+      return transferir(base + SEM_DONO, chave(base, dono), raw);
+    }
+    quarentenar(base, { ruim: raw, motivo: "conflito", dono, origem: base + SEM_DONO });
+    return false;
+  }
+
+  return {
+    DADOS,
+    conta,
+    chave,
+    ler,
+    lerLista,
+    gravar,
+    tentar,
+    tentarChave,
+    remover,
+    quarentenar,
+    listarQuarentena,
+    descartarQuarentena,
+    isolarLegados,
+    lerSemDono,
+    adotarSemDono,
+  };
+})();
+
 function salvarSessao(token, usuario) {
+  // Resposta atrasada depois do logout não pode recriar a sessão
+  if (!token) return;
+  // Antes de trocar de usuário: o que está nas chaves antigas é de quem estava aqui
+  Cofre.isolarLegados();
   localStorage.setItem(TOKEN_KEY, token);
   localStorage.setItem(USER_KEY, JSON.stringify(usuario));
 }
 
+/** Encerra a sessão. Jogo, filas e marcador de dono ficam: pertencem à conta que saiu. */
 function limparSessao() {
+  Cofre.isolarLegados();
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(USER_KEY);
   localStorage.removeItem(PELADA_KEY);
-  localStorage.removeItem("pelada_usuario_id_ativo");
   // Backup legado compartilhado — nunca deve sobreviver a logout
   localStorage.removeItem("pelada_elenco_conta_local");
 }
@@ -144,12 +381,20 @@ function ehRotaPublica(caminho) {
   );
 }
 
+function erroContaMudou() {
+  return new Error(getToken() ? "A conta mudou durante o envio" : "Faça login para continuar");
+}
+
 async function api(caminho, opcoes = {}) {
   const maxTentativas = opcoes.retry === false ? 1 : 6;
   let ultimoErro = null;
   const rotaPublica = ehRotaPublica(caminho);
+  // O pedido inteiro (com as novas tentativas) pertence à conta que o iniciou
+  const token = getToken();
+  const contaMudou = () => !rotaPublica && getToken() !== token;
 
   for (let tentativa = 1; tentativa <= maxTentativas; tentativa++) {
+    if (contaMudou()) throw erroContaMudou();
     let resposta;
     try {
       const headers = {
@@ -157,7 +402,6 @@ async function api(caminho, opcoes = {}) {
         "X-Pelada-Client": isAppNativo() ? "android" : "web",
         ...(opcoes.headers || {}),
       };
-      const token = getToken();
       if (token && !rotaPublica) {
         headers.Authorization = `Bearer ${token}`;
       }
@@ -175,14 +419,17 @@ async function api(caminho, opcoes = {}) {
       throw ultimoErro;
     }
 
+    if (contaMudou()) throw erroContaMudou();
+
     if (resposta.status === 401 || resposta.status === 403) {
       const mensagem = await lerMensagemErro(resposta);
       if (rotaPublica || !getToken()) {
         throw new Error(mensagem);
       }
       const valida = await sessaoAindaValida();
+      if (contaMudou()) throw erroContaMudou();
       if (!valida) {
-        forcarLogout("Sessão expirada. Entre de novo.");
+        forcarLogout("Sessão expirada. Entre de novo: o que estava neste celular continua guardado.");
       }
       throw erroHttp(mensagem || "Conexão oscilou. Toque de novo em Continuar.", resposta.status);
     }
@@ -230,7 +477,13 @@ let _mutacoesSyncPendentes = 0;
 
 function emFilaMutacaoSync(fn) {
   _mutacoesSyncPendentes++;
-  const run = _filaMutacaoSync.then(fn, fn).finally(() => {
+  // Esperou na fila e a conta mudou: não envia dados de uma conta com o login de outra
+  const token = getToken();
+  const tarefa = () => {
+    if (getToken() !== token) throw erroContaMudou();
+    return fn();
+  };
+  const run = _filaMutacaoSync.then(tarefa, tarefa).finally(() => {
     _mutacoesSyncPendentes--;
   });
   _filaMutacaoSync = run.catch(() => {});

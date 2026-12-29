@@ -43,7 +43,10 @@ function mostrarTela(id) {
       else btn.removeAttribute("aria-current");
     });
   }
-  if (id === "tela-inicio") atualizarAvisoSumulaPendente();
+  if (id === "tela-inicio") {
+    atualizarAvisoSumulaPendente();
+    atualizarAvisoArmazenamento();
+  }
   atualizarBloqueiosDeJogo();
   if (id !== "tela-classificacao" || !estado.vendoTabelaAoVivo) {
     document.getElementById("tela-classificacao")?.classList.remove("classificacao-ao-vivo");
@@ -77,6 +80,48 @@ function toast(mensagem) {
   el.classList.remove("oculto");
   clearTimeout(toast._timer);
   toast._timer = setTimeout(() => el.classList.add("oculto"), 2600);
+}
+
+const AVISO_COTA =
+  "Memória do celular cheia: as últimas mudanças ainda não foram gravadas. Libere espaço e não feche o app.";
+let ultimoAvisoCota = 0;
+
+/** Chamado pelo Cofre (api.js) quando algo não coube ou foi para a quarentena. */
+function aoProblemaDeArmazenamento(tipo) {
+  // Depois da gravação em curso, para a tela mostrar o estado final
+  setTimeout(atualizarAvisoArmazenamento, 0);
+  if (tipo === "cota") {
+    // O cronômetro grava a cada segundo: não repete o aviso a cada tentativa
+    if (Date.now() - ultimoAvisoCota < 30000) return;
+    ultimoAvisoCota = Date.now();
+    setTimeout(() => toast(AVISO_COTA), 2700);
+    return;
+  }
+  setTimeout(() => toast("Dados danificados neste celular: guardamos uma cópia. Veja na tela inicial."), 2700);
+}
+
+const NOME_DO_DADO = {
+  pelada_jogo_local_v4: "jogo salvo",
+  pelada_jogo_local_v3: "jogo salvo (versão antiga)",
+  pelada_sync_encerrar_pendente: "súmula aguardando envio",
+  pelada_elenco_conta: "elenco salvo no celular",
+};
+
+/** Home: memória cheia e dados em quarentena desta conta. */
+function atualizarAvisoArmazenamento() {
+  const box = document.getElementById("box-armazenamento");
+  if (!box) return;
+  const guardados = Cofre.listarQuarentena();
+  const semEspaco = LocalJogo.temNaoGravado();
+  box.classList.toggle("oculto", !guardados.length && !semEspaco);
+  const partes = [];
+  if (semEspaco) partes.push(AVISO_COTA);
+  if (guardados.length) {
+    const nomes = [...new Set(guardados.map((q) => NOME_DO_DADO[q.base] || "dado do app"))].join(", ");
+    partes.push(`Não deu para usar: ${nomes}. Guardamos uma cópia neste celular e nada foi apagado.`);
+  }
+  document.getElementById("txt-armazenamento").textContent = partes.join(" ");
+  document.getElementById("acoes-quarentena")?.classList.toggle("oculto", !guardados.length);
 }
 
 let loadingCount = 0;
@@ -294,7 +339,7 @@ async function carregarHistoricoPeladas() {
     estado.historicoPeladas = (lista || []).filter((p) => p && p.id && !ocultos.has(String(p.id)));
     if (estado.historicoPeladas[0]) {
       estado.ultimaPelada = estado.historicoPeladas[0];
-      localStorage.setItem("pelada_ultima_id", String(estado.historicoPeladas[0].id));
+      Cofre.tentarChave("pelada_ultima_id", String(estado.historicoPeladas[0].id));
     }
     return estado.historicoPeladas;
   } catch (_) {
@@ -317,61 +362,108 @@ const APAGAR_PENDENTE_KEY = "pelada_apagar_pendente";
 const SYNC_ENCERRAR_KEY = "pelada_sync_encerrar_pendente";
 /** Legado (vazava elenco entre contas no mesmo celular). */
 const ELENCO_LOCAL_LEGACY = "pelada_elenco_conta_local";
-const ELENCO_LOCAL_PREFIX = "pelada_elenco_conta_u_";
+const ELENCO_LOCAL_KEY = "pelada_elenco_conta";
 
-function chaveElencoLocal() {
-  const u = getUsuario();
-  if (!u?.id) return null;
-  return ELENCO_LOCAL_PREFIX + String(u.id);
-}
-
+/** Devolve true só se o elenco ficou gravado neste celular. */
 function salvarElencoLocalBackup(jogadores) {
-  try {
-    const key = chaveElencoLocal();
-    if (!key) return;
-    const lista = deduplicarElencoLocal(jogadores);
-    if (!lista.length) return;
-    localStorage.setItem(key, JSON.stringify(lista));
-    // Remove chave antiga compartilhada (vazamento entre contas)
-    localStorage.removeItem(ELENCO_LOCAL_LEGACY);
-  } catch (_) {
-    /* ignore */
-  }
+  const lista = deduplicarElencoLocal(jogadores);
+  if (!Cofre.conta() || !lista.length) return false;
+  // Backup ilegível vai para a quarentena antes de ser substituído
+  lerElencoLocalBackup();
+  if (!Cofre.tentar(ELENCO_LOCAL_KEY, JSON.stringify(lista))) return false;
+  // Remove chave antiga compartilhada (vazamento entre contas)
+  localStorage.removeItem(ELENCO_LOCAL_LEGACY);
+  return true;
 }
 
 function lerElencoLocalBackup() {
-  try {
-    const key = chaveElencoLocal();
-    if (!key) return [];
-    const raw = localStorage.getItem(key);
-    const lista = raw ? JSON.parse(raw) : [];
-    return Array.isArray(lista) ? deduplicarElencoLocal(lista) : [];
-  } catch (_) {
-    return [];
-  }
+  return deduplicarElencoLocal(Cofre.lerLista(ELENCO_LOCAL_KEY));
 }
 
-/** Ao trocar de conta no mesmo celular: não herda jogo/elenco do usuário anterior. */
+/** Conta dona do que está na memória desta aba (partida aberta, times, cronômetro). */
+let contaNaTela = null;
+
+/** Tira da memória tudo da conta anterior. O que está gravado continua, nas chaves dela. */
+function esquecerContaDaMemoria() {
+  zerarCronosDaMemoria();
+  clearTimeout(syncJogoTimer);
+  syncJogoTimer = null;
+  syncJogoPendente = false;
+  syncJogoBloqueadoPosEncerrar = false;
+  estado.peladaId = null;
+  estado.peladaAtiva = null;
+  estado.ultimaPelada = null;
+  estado.times = [];
+  estado.goleiros = [];
+  estado.partidaAtual = null;
+  estado.resumoAtual = null;
+  estado.relatorioMensalAtual = null;
+  estado.historicoPeladas = [];
+  prepararElencoEdicao([]);
+  contaNaTela = null;
+}
+
+/** Ao entrar: isola o que era de outra conta e começa com a memória limpa se a conta mudou. */
 function prepararContaNoCelular(usuarioNovo) {
-  const anteriorId = localStorage.getItem("pelada_usuario_id_ativo");
+  Cofre.isolarLegados();
   const novoId = usuarioNovo?.id != null ? String(usuarioNovo.id) : "";
-  if (anteriorId && novoId && anteriorId !== novoId) {
-    LocalJogo.limpar();
-    limparSyncEncerrarPendente();
-    limparOcultarContinuar();
-    localStorage.removeItem(PELADA_KEY);
-    localStorage.removeItem("pelada_ultima_id");
-    estado.peladaId = null;
-    estado.peladaAtiva = null;
-    estado.times = [];
-    estado.partidaAtual = null;
-    estado.resumoAtual = null;
-    estado.historicoPeladas = [];
-    prepararElencoEdicao([]);
+  if (novoId) {
+    const anteriorId = localStorage.getItem(DONO_KEY);
+    if (anteriorId !== novoId || (contaNaTela && contaNaTela !== novoId)) {
+      esquecerContaDaMemoria();
+      localStorage.removeItem(PELADA_KEY);
+      localStorage.removeItem("pelada_ultima_id");
+    }
+    Cofre.tentarChave(DONO_KEY, novoId);
+    contaNaTela = novoId;
   }
-  if (novoId) localStorage.setItem("pelada_usuario_id_ativo", novoId);
   // Sempre remove o backup legado global (era a fonte do vazamento)
   localStorage.removeItem(ELENCO_LOCAL_LEGACY);
+}
+
+// Outra aba trocou de conta: a memória desta aba não pode ser gravada na conta nova
+window.addEventListener("storage", (e) => {
+  if (e.key !== USER_KEY && e.key !== null) return;
+  if (!contaNaTela || Cofre.conta() === contaNaTela) return;
+  esquecerContaDaMemoria();
+  location.reload();
+});
+
+const semDonoConferidos = new Set();
+/**
+ * Dados antigos sem dono conhecido (sessão caiu antes desta versão): só passam para esta conta
+ * se o servidor confirmar que a pelada é dela. Senão, ficam guardados onde estão.
+ */
+async function adotarDadosSemDono() {
+  const conta = Cofre.conta();
+  if (!conta || !getToken()) return false;
+  let adotou = false;
+  for (const base of Cofre.DADOS) {
+    const marca = `${conta}|${base}`;
+    const raw = Cofre.lerSemDono(base);
+    if (raw === null || semDonoConferidos.has(marca)) continue;
+    let dados = null;
+    try {
+      dados = JSON.parse(raw);
+    } catch (_) {
+      /* ilegível: continua guardado */
+    }
+    const peladaId = (Array.isArray(dados) ? dados.find((item) => item?.peladaId) : dados)?.peladaId;
+    if (!peladaId) {
+      semDonoConferidos.add(marca);
+      console.warn("[armazenamento] Dado sem dono e sem pelada para conferir", base);
+      continue;
+    }
+    try {
+      await PeladaAPI.buscar(peladaId);
+    } catch (err) {
+      if (err.status === 404) semDonoConferidos.add(marca);
+      continue;
+    }
+    if (Cofre.conta() !== conta) return adotou;
+    adotou = Cofre.adotarSemDono(base, conta) || adotou;
+  }
+  return adotou;
 }
 
 /** Um nome + goleiro por conta (evita lista duplicada na tela / no backup). */
@@ -429,30 +521,27 @@ async function enviarElencoConta(jogadores) {
 
 /* ---------- elenco da conta: envio pendente da aba Elenco ---------- */
 
-const ELENCO_PENDENTE_PREFIX = "pelada_elenco_pendente_u_";
-
-function chaveDaConta(prefixo) {
-  const u = getUsuario();
-  return u?.id ? prefixo + String(u.id) : null;
-}
+const ELENCO_PENDENTE_KEY = "pelada_elenco_pendente";
 
 function chaveNomeElenco(nome, goleiro) {
   return `${String(nome || "").trim().toLowerCase()}|${!!goleiro}`;
 }
 
 function marcarElencoPendente() {
-  const key = chaveDaConta(ELENCO_PENDENTE_PREFIX);
-  if (key) localStorage.setItem(key, String(Date.now()));
+  return Cofre.tentar(ELENCO_PENDENTE_KEY, `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
 }
 
-function limparElencoPendente() {
-  const key = chaveDaConta(ELENCO_PENDENTE_PREFIX);
-  if (key) localStorage.removeItem(key);
+function marcaElencoPendente() {
+  return Cofre.ler(ELENCO_PENDENTE_KEY);
+}
+
+/** Só depois do OK do servidor, e só se ninguém salvou de novo durante o envio. */
+function limparElencoPendente(marca) {
+  if (marca && marcaElencoPendente() === marca) Cofre.remover(ELENCO_PENDENTE_KEY);
 }
 
 function temElencoPendente() {
-  const key = chaveDaConta(ELENCO_PENDENTE_PREFIX);
-  return !!(key && localStorage.getItem(key));
+  return !!marcaElencoPendente();
 }
 
 /** Salvar da aba Elenco que não chegou ao servidor: sobe o backup local inteiro. */
@@ -461,13 +550,17 @@ function reenviarElencoPendente() {
   if (!getToken() || !temElencoPendente()) return Promise.resolve(false);
   if (_reenvioElencoPendente) return _reenvioElencoPendente;
   _reenvioElencoPendente = (async () => {
+    const conta = Cofre.conta();
+    const marca = marcaElencoPendente();
     const backup = lerElencoLocalBackup();
     if (!backup.length) {
-      limparElencoPendente();
+      // A pendência continua: só um elenco que chegou ao servidor pode encerrá-la
+      console.warn("[elenco] Envio pendente sem backup legível neste celular");
       return false;
     }
     await enviarElencoConta(backup);
-    limparElencoPendente();
+    if (Cofre.conta() !== conta) return false;
+    limparElencoPendente(marca);
     return true;
   })()
     .catch((err) => {
@@ -519,64 +612,74 @@ async function hidratarCadastroAoRetomar(pelada, payload) {
   });
   return LocalJogo.listarJogadores();
 }
+
 function lerApagarPendentes() {
-  try {
-    const raw = localStorage.getItem(APAGAR_PENDENTE_KEY);
-    const lista = raw ? JSON.parse(raw) : [];
-    return Array.isArray(lista) ? lista.map(String) : [];
-  } catch (_) {
-    return [];
-  }
+  return Cofre.lerLista(APAGAR_PENDENTE_KEY).map(String);
 }
 
 function salvarApagarPendentes(ids) {
   const unicos = [...new Set((ids || []).map(String).filter(Boolean))];
-  if (!unicos.length) localStorage.removeItem(APAGAR_PENDENTE_KEY);
-  else localStorage.setItem(APAGAR_PENDENTE_KEY, JSON.stringify(unicos));
+  if (!unicos.length) Cofre.remover(APAGAR_PENDENTE_KEY);
+  else Cofre.tentar(APAGAR_PENDENTE_KEY, JSON.stringify(unicos));
 }
 
 function limparApagarPendente(peladaId) {
   salvarApagarPendentes(lerApagarPendentes().filter((id) => id !== String(peladaId)));
 }
 
-function lerFilaSyncEncerrar() {
-  try {
-    const raw = localStorage.getItem(SYNC_ENCERRAR_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) return parsed.filter((item) => item?.payload);
-    if (parsed?.payload) return [parsed];
-    return [];
-  } catch (_) {
-    return [];
-  }
+function itemFilaValido(item) {
+  return !!item?.payload && typeof item.payload === "object" && !Array.isArray(item.payload);
 }
 
-function salvarFilaSyncEncerrar(lista) {
-  const itens = (lista || []).filter((item) => item?.payload);
+/** Fila de Finalizar da conta. O que não dá para ler vai para a quarentena, nunca para o lixo. */
+function lerFilaSyncEncerrar(conta = Cofre.conta()) {
+  const raw = Cofre.ler(SYNC_ENCERRAR_KEY, conta);
+  if (raw === null) return [];
+  let lista = null;
+  try {
+    const dados = JSON.parse(raw);
+    // Formato antigo: um item só, fora de lista
+    if (dados && typeof dados === "object") lista = Array.isArray(dados) ? dados : [dados];
+  } catch (_) {
+    /* ilegível */
+  }
+  if (!lista) {
+    Cofre.quarentenar(SYNC_ENCERRAR_KEY, { ruim: raw, motivo: "corrompido", dono: conta });
+    return [];
+  }
+  const validos = lista.filter(itemFilaValido);
+  if (validos.length !== lista.length) {
+    Cofre.quarentenar(SYNC_ENCERRAR_KEY, {
+      ruim: JSON.stringify(lista.filter((item) => !itemFilaValido(item))),
+      motivo: "item-invalido",
+      resto: validos.length ? JSON.stringify(validos) : null,
+      dono: conta,
+    });
+  }
+  return validos;
+}
+
+/** Lança erro se não couber: quem finaliza precisa saber que a súmula não foi guardada. */
+function salvarFilaSyncEncerrar(itens, conta = Cofre.conta()) {
   if (!itens.length) {
-    localStorage.removeItem(SYNC_ENCERRAR_KEY);
+    Cofre.remover(SYNC_ENCERRAR_KEY, conta);
     return;
   }
   try {
-    localStorage.setItem(SYNC_ENCERRAR_KEY, JSON.stringify(itens));
+    Cofre.gravar(SYNC_ENCERRAR_KEY, JSON.stringify(itens), { dono: conta, avisarFalha: false });
   } catch (err) {
     // Sem espaço: o payload (que gera a súmula no servidor) vale mais que o resumo local
     console.warn("[sync] Fila de Finalizar sem espaço; guardando sem o resumo local", err);
-    localStorage.setItem(
-      SYNC_ENCERRAR_KEY,
-      JSON.stringify(itens.map(({ resumo, ...resto }) => resto))
-    );
+    Cofre.gravar(SYNC_ENCERRAR_KEY, JSON.stringify(itens.map(({ resumo, ...resto }) => resto)), { dono: conta });
   }
 }
 
 function enfileirarSyncEncerrar(item) {
-  if (!item?.payload) return;
   const fila = lerFilaSyncEncerrar().filter((atual) => {
     if (item.peladaId == null || atual.peladaId == null) return true;
     return String(atual.peladaId) !== String(item.peladaId);
   });
-  fila.push(item);
+  fila.push({ ...item, uid: novaChaveIdempotencia() });
   salvarFilaSyncEncerrar(fila);
 }
 
@@ -584,35 +687,45 @@ function lerSyncEncerrarPendente() {
   return lerFilaSyncEncerrar()[0] || null;
 }
 
-function salvarSyncEncerrarPendente(item) {
-  if (!item?.payload) {
-    salvarFilaSyncEncerrar([]);
-    return;
-  }
-  const fila = lerFilaSyncEncerrar();
-  if (!fila.length) {
-    salvarFilaSyncEncerrar([item]);
-    return;
-  }
-  fila[0] = item;
-  salvarFilaSyncEncerrar(fila);
+/** Itens de versões anteriores não têm uid. */
+function mesmoItemDaFila(a, b) {
+  if (a.uid || b.uid) return a.uid === b.uid;
+  return a.ts === b.ts && String(a.peladaId ?? "") === String(b.peladaId ?? "");
 }
 
-function tirarSyncEncerrarDaFrente() {
-  const fila = lerFilaSyncEncerrar();
-  fila.shift();
-  salvarFilaSyncEncerrar(fila);
+/** Pelo item, não pela posição: a fila pode mudar enquanto um envio está no ar. */
+function tirarDaFilaEncerrar(item, conta) {
+  const fila = lerFilaSyncEncerrar(conta);
+  const resto = fila.filter((atual) => !mesmoItemDaFila(atual, item));
+  if (resto.length === fila.length) return false;
+  salvarFilaSyncEncerrar(resto, conta);
+  return true;
 }
 
-/** Manda o primeiro da fila para o fim: uma súmula travada não segura as outras. */
-function adiarSyncEncerrarDaFrente() {
-  const fila = lerFilaSyncEncerrar();
-  fila.push(fila.shift());
-  salvarFilaSyncEncerrar(fila);
+/** Manda o item para o fim: uma súmula travada não segura as outras. */
+function adiarNaFilaEncerrar(item, conta) {
+  const fila = lerFilaSyncEncerrar(conta);
+  const atual = fila.find((x) => mesmoItemDaFila(x, item));
+  if (!atual) return;
+  salvarFilaSyncEncerrar([...fila.filter((x) => x !== atual), atual], conta);
 }
 
-function limparSyncEncerrarPendente() {
-  localStorage.removeItem(SYNC_ENCERRAR_KEY);
+function atualizarNaFilaEncerrar(item, mudancas, conta) {
+  salvarFilaSyncEncerrar(
+    lerFilaSyncEncerrar(conta).map((atual) => (mesmoItemDaFila(atual, item) ? { ...atual, ...mudancas } : atual)),
+    conta
+  );
+}
+
+/** Item que o servidor nunca aceitaria: sai da fila, mas fica guardado. */
+function quarentenarItemDaFila(item, conta) {
+  const resto = lerFilaSyncEncerrar(conta).filter((atual) => !mesmoItemDaFila(atual, item));
+  return Cofre.quarentenar(SYNC_ENCERRAR_KEY, {
+    ruim: JSON.stringify([item]),
+    motivo: "sumula-incompleta",
+    resto: resto.length ? JSON.stringify(resto) : null,
+    dono: conta,
+  });
 }
 
 /** IDs que o usuário encerrou neste aparelho — não voltam em "Continuar". */
@@ -621,12 +734,7 @@ const ENCERRADAS_LOCAL_KEY = "pelada_ids_encerradas_local";
 const OCULTAR_CONTINUAR_KEY = "pelada_ocultar_continuar";
 
 function lerIdsEncerradasLocal() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(ENCERRADAS_LOCAL_KEY) || "[]");
-    return Array.isArray(raw) ? raw.map(String) : [];
-  } catch (_) {
-    return [];
-  }
+  return Cofre.lerLista(ENCERRADAS_LOCAL_KEY).map(String);
 }
 
 function marcarPeladaEncerradaLocal(peladaId) {
@@ -634,14 +742,15 @@ function marcarPeladaEncerradaLocal(peladaId) {
   const id = String(peladaId);
   const ids = lerIdsEncerradasLocal().filter((x) => x !== id);
   ids.push(id);
-  localStorage.setItem(ENCERRADAS_LOCAL_KEY, JSON.stringify(ids.slice(-80)));
+  Cofre.tentar(ENCERRADAS_LOCAL_KEY, JSON.stringify(ids.slice(-80)));
 }
 
 function limparEncerradaLocal(peladaId) {
   if (peladaId == null || peladaId === "") return;
   const id = String(peladaId);
-  const ids = lerIdsEncerradasLocal().filter((x) => x !== id);
-  localStorage.setItem(ENCERRADAS_LOCAL_KEY, JSON.stringify(ids));
+  const atuais = lerIdsEncerradasLocal();
+  const ids = atuais.filter((x) => x !== id);
+  if (ids.length !== atuais.length) Cofre.tentar(ENCERRADAS_LOCAL_KEY, JSON.stringify(ids));
 }
 
 function foiEncerradaNesteAparelho(peladaId) {
@@ -650,15 +759,15 @@ function foiEncerradaNesteAparelho(peladaId) {
 }
 
 function marcarOcultarContinuar() {
-  localStorage.setItem(OCULTAR_CONTINUAR_KEY, "1");
+  Cofre.tentar(OCULTAR_CONTINUAR_KEY, "1");
 }
 
 function limparOcultarContinuar() {
-  localStorage.removeItem(OCULTAR_CONTINUAR_KEY);
+  Cofre.remover(OCULTAR_CONTINUAR_KEY);
 }
 
 function deveOcultarBoxContinuar() {
-  return localStorage.getItem(OCULTAR_CONTINUAR_KEY) === "1" || !!lerSyncEncerrarPendente()?.payload;
+  return Cofre.ler(OCULTAR_CONTINUAR_KEY) === "1" || !!lerSyncEncerrarPendente()?.payload;
 }
 
 function syncEncerrarPendentePara(peladaId) {
@@ -705,52 +814,40 @@ const SYNC_JOGO_PENDENTE_KEY = "pelada_sync_jogo_pendente";
 /** IDs de peladas cujo snapshot (times/rodadas) o servidor já confirmou. */
 const SNAPSHOT_CONFIRMADO_KEY = "pelada_snapshot_confirmado_ids";
 
-function marcarSyncJogoPendente(peladaId, err) {
-  try {
-    localStorage.setItem(
-      SYNC_JOGO_PENDENTE_KEY,
-      JSON.stringify({ peladaId, erro: String(err?.message || err || ""), em: Date.now() })
-    );
-  } catch (_) {
-    /* storage cheio */
-  }
+function marcarSyncJogoPendente(peladaId, err, conta = Cofre.conta()) {
+  if (!conta) return;
+  Cofre.tentar(
+    SYNC_JOGO_PENDENTE_KEY,
+    JSON.stringify({ peladaId, erro: String(err?.message || err || ""), em: Date.now() }),
+    conta
+  );
 }
 
 function limparSyncJogoPendente(peladaId) {
   try {
-    const atual = JSON.parse(localStorage.getItem(SYNC_JOGO_PENDENTE_KEY) || "null");
-    if (!atual || String(atual.peladaId) === String(peladaId)) {
-      localStorage.removeItem(SYNC_JOGO_PENDENTE_KEY);
-    }
+    const atual = JSON.parse(Cofre.ler(SYNC_JOGO_PENDENTE_KEY) || "null");
+    if (atual && String(atual.peladaId) !== String(peladaId)) return;
   } catch (_) {
-    localStorage.removeItem(SYNC_JOGO_PENDENTE_KEY);
+    /* marca ilegível: a pelada acabou de ser confirmada, pode recomeçar */
   }
+  Cofre.remover(SYNC_JOGO_PENDENTE_KEY);
 }
 
 function temSyncJogoPendente() {
-  return !!localStorage.getItem(SYNC_JOGO_PENDENTE_KEY);
+  return !!Cofre.ler(SYNC_JOGO_PENDENTE_KEY);
 }
 
 function marcarSnapshotConfirmado(peladaId) {
   if (peladaId == null) return;
-  try {
-    const ids = JSON.parse(localStorage.getItem(SNAPSHOT_CONFIRMADO_KEY) || "[]");
-    const id = String(peladaId);
-    if (ids.includes(id)) return;
-    ids.push(id);
-    localStorage.setItem(SNAPSHOT_CONFIRMADO_KEY, JSON.stringify(ids.slice(-50)));
-  } catch (_) {
-    localStorage.setItem(SNAPSHOT_CONFIRMADO_KEY, JSON.stringify([String(peladaId)]));
-  }
+  const ids = Cofre.lerLista(SNAPSHOT_CONFIRMADO_KEY).map(String);
+  const id = String(peladaId);
+  if (ids.includes(id)) return;
+  ids.push(id);
+  Cofre.tentar(SNAPSHOT_CONFIRMADO_KEY, JSON.stringify(ids.slice(-50)));
 }
 
 function snapshotConfirmado(peladaId) {
-  try {
-    const ids = JSON.parse(localStorage.getItem(SNAPSHOT_CONFIRMADO_KEY) || "[]");
-    return ids.includes(String(peladaId));
-  } catch (_) {
-    return false;
-  }
+  return Cofre.lerLista(SNAPSHOT_CONFIRMADO_KEY).map(String).includes(String(peladaId));
 }
 
 /**
@@ -849,16 +946,16 @@ async function criarPeladaNaConta(dados) {
   const pedido = JSON.stringify([getUsuario()?.id ?? null, dados.nome, dados.quantidadeTimes]);
   let guardada = null;
   try {
-    guardada = JSON.parse(localStorage.getItem(CRIAR_PELADA_CHAVE_KEY) || "null");
+    guardada = JSON.parse(Cofre.ler(CRIAR_PELADA_CHAVE_KEY) || "null");
   } catch (_) {
     /* ilegível: gera outra */
   }
   if (guardada?.pedido !== pedido || !guardada?.chave) {
     guardada = { chave: novaChaveIdempotencia(), pedido };
-    localStorage.setItem(CRIAR_PELADA_CHAVE_KEY, JSON.stringify(guardada));
+    Cofre.tentar(CRIAR_PELADA_CHAVE_KEY, JSON.stringify(guardada));
   }
   const pelada = await PeladaAPI.criar(dados, guardada.chave);
-  localStorage.removeItem(CRIAR_PELADA_CHAVE_KEY);
+  Cofre.remover(CRIAR_PELADA_CHAVE_KEY);
   // Chave de uma tentativa antiga cuja pelada já terminou: agora é outra pelada
   if (pelada.status === "ENCERRADA") return criarPeladaNaConta(dados);
   if (pelada.status === "EM_ANDAMENTO") {
@@ -887,9 +984,9 @@ async function descartarRascunhoNaConta(peladaId) {
 }
 
 /** A conta recusou a súmula: devolve o jogo para Continuar, se ainda estiver neste celular. */
-function restaurarJogoRecusado(item) {
+function restaurarJogoRecusado(item, conta) {
   if (!jogoLocalEhDoItem(item)) return false;
-  tirarSyncEncerrarDaFrente();
+  tirarDaFilaEncerrar(item, conta);
   limparEncerradaLocal(item.peladaId);
   limparOcultarContinuar();
   syncJogoBloqueadoPosEncerrar = false;
@@ -908,9 +1005,33 @@ function sincronizarEncerrarPendente() {
   return _envioFilaEncerrar;
 }
 
+/**
+ * Só com o toque em "Enviar agora": súmula finalizada sem pelada na conta precisa de uma nova.
+ * A fila automática nunca cria pelada.
+ */
+async function criarPeladaDasSumulasAvulsas() {
+  const conta = Cofre.conta();
+  for (const item of lerFilaSyncEncerrar(conta).filter((x) => !x.peladaId)) {
+    const nome = item.nome || "Minha pelada";
+    if (!confirm(`"${nome}" não está ligada a nenhuma pelada da sua conta.\n\nCriar uma pelada na conta para guardar esta súmula?`)) {
+      continue;
+    }
+    // Chave gravada antes do pedido: se a resposta se perder, repetir não cria outra
+    const chaveCriacao = item.chaveCriacao || novaChaveIdempotencia();
+    atualizarNaFilaEncerrar(item, { chaveCriacao }, conta);
+    const criada = await PeladaAPI.criar(
+      { nome, quantidadeTimes: item.quantidadeTimes || 2, importarElenco: false },
+      chaveCriacao
+    );
+    atualizarNaFilaEncerrar(item, { peladaId: criada.id, peladaIdLocal: item.peladaIdLocal ?? null }, conta);
+    marcarPeladaEncerradaLocal(criada.id);
+  }
+}
+
 /** Envia peladas encerradas que ficaram na fila (rede caiu). Uma não apaga a outra. */
 async function enviarFilaEncerrar() {
-  if (!getToken()) return false;
+  const conta = Cofre.conta();
+  if (!conta || !getToken()) return false;
   if (!lerFilaSyncEncerrar().length) return false;
 
   atualizarStatusSyncFim("enviando");
@@ -918,43 +1039,35 @@ async function enviarFilaEncerrar() {
   let adiados = 0;
   let recusa = null;
 
-  while (lerFilaSyncEncerrar().length > adiados) {
-    const item = lerFilaSyncEncerrar()[0];
+  while (lerFilaSyncEncerrar(conta).length > adiados) {
+    const item = lerFilaSyncEncerrar(conta)[0];
     try {
-      let peladaId = item.peladaId;
+      const peladaId = item.peladaId;
       if (!peladaId) {
-        if (!item.chaveCriacao) {
-          item.chaveCriacao = novaChaveIdempotencia();
-          salvarSyncEncerrarPendente(item);
-        }
-        const criada = await PeladaAPI.criar(
-          {
-            nome: item.nome || "Minha pelada",
-            quantidadeTimes: item.quantidadeTimes || 2,
-            importarElenco: false,
-          },
-          item.chaveCriacao
-        );
-        peladaId = criada.id;
-        item.peladaId = peladaId;
-        salvarSyncEncerrarPendente(item);
-        marcarPeladaEncerradaLocal(peladaId);
+        recusa = `"${item.nome || "Minha pelada"}" não está ligada a uma pelada da conta. Na tela inicial, toque em Enviar agora.`;
+        adiarNaFilaEncerrar(item, conta);
+        adiados += 1;
+        continue;
       }
 
       if (!payloadSyncEncerrarValido(item.payload)) {
-        if (!restaurarJogoRecusado(item)) tirarSyncEncerrarDaFrente();
+        if (restaurarJogoRecusado(item, conta)) continue;
+        recusa = "Uma súmula incompleta não pôde ser enviada. Ela está guardada neste celular.";
+        if (!quarentenarItemDaFila(item, conta)) {
+          adiarNaFilaEncerrar(item, conta);
+          adiados += 1;
+        }
         continue;
       }
       const resumo = await PeladaAPI.sincronizarCompleta(peladaId, item.payload);
       marcarSnapshotConfirmado(peladaId);
       limparSyncJogoPendente(peladaId);
-      // Conta confirmou a súmula: só agora o jogo sai do celular
-      if (jogoLocalEhDoItem(item)) LocalJogo.limpar();
-      tirarSyncEncerrarDaFrente();
+      // Conta confirmou a súmula: só agora o jogo sai do celular (se não foi finalizado de novo)
+      if (tirarDaFilaEncerrar(item, conta) && jogoLocalEhDoItem(item)) LocalJogo.limpar();
       adiados = 0;
       marcarPeladaEncerradaLocal(peladaId);
       marcarOcultarContinuar();
-      localStorage.setItem("pelada_ultima_id", String(peladaId));
+      Cofre.tentarChave("pelada_ultima_id", String(peladaId));
 
       estado.peladaId = peladaId;
       estado.peladaAtiva = null;
@@ -978,26 +1091,20 @@ async function enviarFilaEncerrar() {
       enviouAlgum = true;
     } catch (err) {
       console.error("[sync] Falha ao enviar pelada finalizada", item?.peladaId, err);
-      const msg = String(err?.message || "").toLowerCase();
-      if (msg.includes("já encerrada") || msg.includes("ja encerrada")) {
-        if (jogoLocalEhDoItem(item)) LocalJogo.limpar();
-        tirarSyncEncerrarDaFrente();
-        enviouAlgum = true;
-        continue;
-      }
+      // Saiu ou trocou de conta no meio do envio: o item continua na fila de quem finalizou
+      if (Cofre.conta() !== conta) return enviouAlgum;
       // Rede ou servidor fora: a fila inteira espera
       if (![400, 403, 404, 409, 422].includes(err.status)) {
         atualizarStatusSyncFim("erro");
         return enviouAlgum;
       }
-      const recusouSumula = !!item.peladaId && err.status !== 404;
-      if (recusouSumula && restaurarJogoRecusado(item)) {
+      if (err.status !== 404 && restaurarJogoRecusado(item, conta)) {
         recusa = `A conta não aceitou a súmula: ${err.message}. A pelada voltou para Continuar neste celular.`;
         toast(recusa);
         continue;
       }
       recusa = `A súmula está guardada neste celular, mas a conta não aceitou: ${err.message}`;
-      adiarSyncEncerrarDaFrente();
+      adiarNaFilaEncerrar(item, conta);
       adiados += 1;
     }
   }
@@ -1112,9 +1219,13 @@ async function tirarPeladaDaTela(peladaId) {
   if (local?.peladaId && Number(local.peladaId) === Number(peladaId)) {
     LocalJogo.limpar();
   }
+  // Apagada a pedido do usuário: a súmula dela não tem mais para onde ir
+  const fila = lerFilaSyncEncerrar();
+  const semEla = fila.filter((item) => String(item.peladaId ?? "") !== String(peladaId));
+  if (semEla.length !== fila.length) salvarFilaSyncEncerrar(semEla);
   if (Number(localStorage.getItem("pelada_ultima_id")) === Number(peladaId)) {
     const prox = estado.historicoPeladas[0];
-    if (prox?.id) localStorage.setItem("pelada_ultima_id", String(prox.id));
+    if (prox?.id) Cofre.tentarChave("pelada_ultima_id", String(prox.id));
     else localStorage.removeItem("pelada_ultima_id");
     estado.ultimaPelada = prox || null;
   }
@@ -1272,8 +1383,9 @@ function atualizarStatusElenco(tipo, texto) {
     ok: "Elenco salvo na sua conta",
     offline: "Sem internet: salvo neste celular. Enviaremos à conta quando a rede voltar.",
     erro: "Salvo neste celular, mas não chegou à conta. Tente de novo.",
+    semEspaco: "Memória cheia e sem conexão com a conta: o elenco ainda NÃO foi salvo. Mantenha esta tela aberta e tente de novo.",
   };
-  el.classList.add(tipo);
+  el.classList.add(tipo === "semEspaco" ? "erro" : tipo);
   el.textContent = texto || mensagens[tipo] || "";
 }
 
@@ -1332,7 +1444,8 @@ function mapearElencoServidor(resposta) {
 /** Servidor é a fonte; recuperar só com elenco vazio; pendente offline → vale o celular. */
 async function carregarElencoDaConta() {
   const backup = lerElencoLocalBackup();
-  if (temElencoPendente()) {
+  // Sem backup legível, a conta é a única fonte: não mostra elenco vazio
+  if (temElencoPendente() && backup.length) {
     reenviarElencoPendente().catch(() => {});
     return backup;
   }
@@ -1431,14 +1544,16 @@ async function salvarElencoEdicao() {
     return;
   }
   // 1) Celular primeiro: vale mesmo se a rede cair agora
-  salvarElencoLocalBackup(itens);
-  elencoEdicao.sujo = false;
-  marcarElencoPendente();
+  const noCelular = salvarElencoLocalBackup(itens) && marcarElencoPendente();
+  // Sem espaço, o rascunho da tela é a única cópia: continua marcado como não salvo
+  if (noCelular) elencoEdicao.sujo = false;
 
   if (!getToken()) {
-    atualizarStatusElenco("offline");
+    atualizarStatusElenco(noCelular ? "offline" : "semEspaco");
     return;
   }
+  const conta = Cofre.conta();
+  const marca = marcaElencoPendente();
   if (btn) {
     btn.disabled = true;
     btn.textContent = "Salvando…";
@@ -1447,12 +1562,20 @@ async function salvarElencoEdicao() {
   try {
     // 2) Lista completa (inclui inaptos) substitui o elenco da conta
     await enviarElencoConta(itens);
-    limparElencoPendente();
-    atualizarStatusElenco("ok");
+    if (Cofre.conta() !== conta) return;
+    limparElencoPendente(marca);
+    const mudouDepois = JSON.stringify(deduplicarElencoLocal(elencoEdicao.lista)) !== JSON.stringify(itens);
+    if (!mudouDepois) elencoEdicao.sujo = false;
+    atualizarStatusElenco(elencoEdicao.sujo ? "sujo" : "ok");
     toast("Elenco salvo na sua conta");
   } catch (err) {
-    marcarElencoPendente();
     console.error("[elenco] Falha ao salvar elenco na conta", err);
+    // A pendência gravada no passo 1 continua valendo; se a conta mudou, ela é da conta anterior
+    if (Cofre.conta() !== conta) return;
+    if (!noCelular) {
+      atualizarStatusElenco("semEspaco");
+      return;
+    }
     const semRede = !navigator.onLine || /conex|failed|network/i.test(String(err?.message || ""));
     atualizarStatusElenco(semRede ? "offline" : "erro");
   } finally {
@@ -1963,8 +2086,10 @@ function persistirCronometro(forcar) {
       rodando: !!cronos[0].rodando,
       salvoEm: agora,
     });
-  } catch (_) {
-    /* ignore */
+  } catch (err) {
+    // Falta de espaço já é avisada pelo LocalJogo; aqui chega snapshot danificado ou sessão encerrada
+    console.error("[cronometro] Não gravou", err);
+    toast(err.message);
   }
 }
 
@@ -2174,7 +2299,7 @@ function sincronizarCronoComPartida(partida) {
   reiniciarTodosCronometros();
 }
 
-function limparCronoDaPartida() {
+function zerarCronosDaMemoria() {
   for (let i = 0; i < 2; i++) pausarCrono(i);
   const d0 = cronoDuracaoSegundos(0);
   const d1 = cronoDuracaoSegundos(1);
@@ -2183,10 +2308,14 @@ function limparCronoDaPartida() {
   cronoPartidaIdLigada = null;
   cartaoTimers.clear();
   pararLoopCartao();
+}
+
+function limparCronoDaPartida() {
+  zerarCronosDaMemoria();
   try {
     LocalJogo.limparCronometro?.();
-  } catch (_) {
-    /* ignore */
+  } catch (err) {
+    console.error("[cronometro] Não limpou", err);
   }
   atualizarCronoNaTela();
 }
@@ -2986,6 +3115,7 @@ async function executarSyncJogo() {
   }
 
   sincronizandoJogo = true;
+  const conta = Cofre.conta();
   try {
     if (syncJogoBloqueadoPosEncerrar) return false;
     const payload = payloadSyncDuranteJogo();
@@ -2998,7 +3128,8 @@ async function executarSyncJogo() {
     return true;
   } catch (err) {
     console.error("[sync] Falha ao sincronizar pelada", peladaId, err);
-    marcarSyncJogoPendente(peladaId, err);
+    // A pendência é da conta que jogou, mesmo se a sessão caiu durante o envio
+    marcarSyncJogoPendente(peladaId, err, conta);
     return false;
   } finally {
     sincronizandoJogo = false;
@@ -3502,6 +3633,10 @@ async function entrarNaHome() {
   sincronizarApaguesPendentes().catch(() => {});
   // Espera a fila de Finalizar: se concluiu, some Continuar e vira súmula no histórico
   await sincronizarEncerrarPendente().catch(() => {});
+  // Dados antigos sem dono: se forem desta conta, a Home é refeita com eles
+  adotarDadosSemDono()
+    .then((adotou) => (adotou && telaAtivaId() === "tela-inicio" ? entrarNaHome() : null))
+    .catch((err) => console.warn("[armazenamento] Não conferiu dados sem dono", err));
   // Salvar da aba Elenco que ficou sem rede: sobe agora
   if (temElencoPendente()) reenviarElencoPendente().catch(() => {});
   const box = document.getElementById("box-continuar");
@@ -3574,7 +3709,7 @@ async function entrarNaHome() {
 async function retomarPelada(pelada) {
   syncJogoBloqueadoPosEncerrar = false;
   estado.peladaId = pelada.id;
-  localStorage.setItem(PELADA_KEY, String(pelada.id));
+  Cofre.tentarChave(PELADA_KEY, String(pelada.id));
   limparApagarPendente(pelada.id);
 
   if (tentarRetomarDoCelular(pelada.id)) {
@@ -3678,7 +3813,7 @@ async function aplicarRetomada(payload) {
 
   estado.peladaId = pelada.id;
   estado.peladaAtiva = pelada;
-  localStorage.setItem(PELADA_KEY, String(pelada.id));
+  Cofre.tentarChave(PELADA_KEY, String(pelada.id));
   syncJogoBloqueadoPosEncerrar = false;
   // Voltou a jogar: um "apagar" antigo na fila não pode levar a súmula depois
   limparApagarPendente(pelada.id);
@@ -4041,22 +4176,71 @@ function iniciarGoogleLogin() {
   }, 150);
 }
 
-function sairConta() {
-  LocalJogo.limpar();
-  limparOcultarContinuar();
+/** O que ainda só existe neste celular. Lista vazia = pode sair sem perguntar. */
+function pendenciasDaConta(jogoEnviado) {
+  const itens = [];
+  const sumulas = lerFilaSyncEncerrar().length;
+  if (sumulas) itens.push(`${sumulas} súmula(s) finalizada(s) que não chegaram à conta`);
+  if (jogoLocalAberto() && !jogoEnviado) itens.push("uma pelada em aberto com mudanças não enviadas");
+  if (temElencoPendente()) itens.push("elenco salvo que não chegou à conta");
+  if (LocalJogo.temNaoGravado()) itens.push("mudanças que não couberam na memória (estas se perdem ao fechar o app)");
+  return itens;
+}
+
+/**
+ * Sair não apaga nada: jogo e filas ficam nas chaves desta conta e voltam no próximo login.
+ * Com pendência, tenta enviar antes e só sai com confirmação explícita.
+ */
+async function sairConta() {
+  if (!podeSairDoElenco()) return;
+  persistirCronometro(true);
+  let jogoEnviado = false;
+  const comPartidaAberta = LocalJogo.temPartidaAberta();
+  if (pendenciasDaConta(false).length) {
+    const envio = (async () => {
+      await sincronizarEncerrarPendente();
+      await reenviarElencoPendente();
+      // Partida em andamento nunca vai no envio: continua pendente
+      jogoEnviado = (await sincronizarJogoAgora()) && !comPartidaAberta;
+    })().catch((err) => console.warn("[sair] Envio antes de sair falhou", err));
+    // A rede pode não responder: no máximo 8 s
+    await comLoading(() => Promise.race([envio, new Promise((r) => setTimeout(r, 8000))]), "Enviando antes de sair...");
+    if (!getToken()) return;
+  }
+  const pendencias = pendenciasDaConta(jogoEnviado);
+  if (
+    pendencias.length &&
+    !confirm(
+      `Ainda não foi enviado:\n\n• ${pendencias.join("\n• ")}\n\nSe sair, fica guardado neste celular e volta quando você entrar de novo com esta conta. Sair mesmo assim?`
+    )
+  ) {
+    return;
+  }
   limparSessao();
-  estado.peladaId = null;
-  estado.times = [];
-  estado.partidaAtual = null;
-  estado.resumoAtual = null;
-  estado.peladaAtiva = null;
-  estado.historicoPeladas = [];
+  esquecerContaDaMemoria();
   atualizarUserBar();
   mostrarTela("tela-auth");
   toast("Você saiu");
 }
 
-document.getElementById("cfg-sair")?.addEventListener("click", sairConta);
+document.getElementById("cfg-sair")?.addEventListener("click", (e) => {
+  comTrava("sair-conta", e.currentTarget, sairConta).catch((err) => toast(err.message));
+});
+
+document.getElementById("btn-copiar-quarentena")?.addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(JSON.stringify(Cofre.listarQuarentena()));
+    toast("Dados copiados. Cole numa mensagem para o suporte.");
+  } catch (_) {
+    toast("Não deu para copiar neste celular. Os dados continuam guardados.");
+  }
+});
+
+document.getElementById("btn-descartar-quarentena")?.addEventListener("click", () => {
+  if (!confirm("Apagar de vez os dados guardados?\n\nDepois disso não dá para recuperar.")) return;
+  Cofre.descartarQuarentena();
+  atualizarAvisoArmazenamento();
+});
 
 document.getElementById("btn-continuar").addEventListener("click", async () => {
   const btn = document.getElementById("btn-continuar");
@@ -4262,7 +4446,7 @@ async function comecarPelada() {
 
       const pelada = await criarPeladaNaConta({ nome, quantidadeTimes, importarElenco: false });
       estado.peladaId = pelada.id;
-      localStorage.setItem(PELADA_KEY, String(pelada.id));
+      Cofre.tentarChave(PELADA_KEY, String(pelada.id));
       const jogadores = await carregarElencoParaNovaPelada();
       LocalJogo.iniciarPeladaLocal({
         peladaId: pelada.id,
@@ -4522,7 +4706,11 @@ document.getElementById("btn-enviar-sumula-pendente")?.addEventListener("click",
   const btn = e.currentTarget;
   btn.disabled = true;
   try {
+    await criarPeladaDasSumulasAvulsas();
     await sincronizarEncerrarPendente();
+  } catch (err) {
+    toast(err.message);
+    return;
   } finally {
     btn.disabled = false;
   }

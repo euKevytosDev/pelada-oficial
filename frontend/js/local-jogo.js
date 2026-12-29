@@ -3,14 +3,17 @@
  * backup na conta ao sortear, finalizar rodada (imediato no app) ou sair da aba.
  */
 const LocalJogo = (() => {
+  /** Uma por conta (`_u_<usuario.id>`, ver Cofre em api.js). */
   const STORE_KEY = "pelada_jogo_local_v4";
+  const V3_KEY = "pelada_jogo_local_v3";
+  /** Formatos que nenhuma versão atual lê. */
   const LEGACY_KEYS = [
-    "pelada_jogo_local_v3",
     "pelada_jogo_local_v2",
     "pelada_jogo_local_v1",
     "pelada_fila_lances",
     "pelada_fila_finalizar",
   ];
+  const LISTAS = ["jogadores", "times", "rodadasFinalizadas", "observacoes"];
 
   const CORES = ["#1B5E20", "#0D47A1", "#B71C1C", "#E65100", "#4A148C", "#006064"];
 
@@ -39,47 +42,180 @@ const LocalJogo = (() => {
     };
   }
 
-  function ler() {
-    try {
-      const raw = localStorage.getItem(STORE_KEY);
-      if (raw) {
-        const dados = JSON.parse(raw);
-        return { ...snapshotVazio(), ...dados, versao: 4, modoOffline: true };
-      }
+  /** Último snapshot válido visto nesta sessão: { chave, raw }. */
+  let bom = null;
+  /** Mudança mais nova que não coube no celular; vale até uma gravação dar certo: { chave, raw }. */
+  let naoGravado = null;
+  /** Conta cujo v3 já está em uso, mas ainda não coube no formato v4. */
+  let v3EmUso = null;
+  /** A última leitura encontrou um snapshot ilegível e não havia como recuperar. */
+  let perdeuSnapshot = false;
 
-      // migra v3 (partida/times) → v4
-      const v3 = localStorage.getItem("pelada_jogo_local_v3");
-      if (v3) {
-        localStorage.removeItem("pelada_jogo_local_v3");
-        const old = JSON.parse(v3);
-        return snapshotVazio({
-          peladaId: old.peladaId || null,
-          times: old.times || [],
-          partida: old.partida || null,
-          lancesPendentes: [],
-          finalizarPendente: false,
-          status: old.partida || (old.times || []).length ? "EM_ANDAMENTO" : "AGUARDANDO",
-        });
-      }
-      return null;
+  /** Dados do snapshot ou null se não der para confiar neles. */
+  function interpretar(raw) {
+    let dados;
+    try {
+      dados = JSON.parse(raw);
     } catch (_) {
       return null;
     }
+    if (!dados || typeof dados !== "object" || Array.isArray(dados)) return null;
+    if (LISTAS.some((k) => dados[k] != null && !Array.isArray(dados[k]))) return null;
+    if (dados.partida != null && typeof dados.partida !== "object") return null;
+    return dados;
   }
 
-  function gravar(dados) {
-    if (!dados) {
-      localStorage.removeItem(STORE_KEY);
-      return;
+  function completar(dados) {
+    const s = { ...snapshotVazio(), ...dados, versao: 4, modoOffline: true };
+    LISTAS.forEach((k) => (s[k] = s[k] || []));
+    return s;
+  }
+
+  function ler() {
+    perdeuSnapshot = false;
+    const conta = Cofre.conta();
+    if (!conta) return null;
+    const chave = Cofre.chave(STORE_KEY, conta);
+    if (naoGravado?.chave === chave) return completar(JSON.parse(naoGravado.raw));
+
+    const raw = Cofre.ler(STORE_KEY, conta);
+    if (raw === null) return migrarV3(conta, chave);
+    const dados = interpretar(raw);
+    if (dados) {
+      bom = { chave, raw };
+      return completar(dados);
     }
+
+    // Ilegível: guarda o original e volta ao último snapshot bom desta sessão, se houver
+    const recuperado = bom?.chave === chave ? bom.raw : null;
+    isolarIlegivel(STORE_KEY, conta, raw, recuperado);
+    if (recuperado) return completar(JSON.parse(recuperado));
+    perdeuSnapshot = true;
+    return null;
+  }
+
+  function isolarIlegivel(base, conta, raw, resto = null) {
+    return Cofre.quarentenar(base, { ruim: raw, motivo: "corrompido", resto, dono: conta });
+  }
+
+  /** v3 → v4: o v3 só sai depois que o v4 foi gravado e conferido. */
+  function migrarV3(conta, chave) {
+    const v3 = Cofre.ler(V3_KEY, conta);
+    if (v3 === null) return null;
+    const antigo = interpretar(v3);
+    if (!antigo) {
+      isolarIlegivel(V3_KEY, conta, v3);
+      perdeuSnapshot = true;
+      return null;
+    }
+    const novo = converterV3(antigo);
+    const raw = JSON.stringify(novo);
+    try {
+      Cofre.gravar(STORE_KEY, raw, { dono: conta });
+      Cofre.remover(V3_KEY, conta);
+      bom = { chave, raw };
+    } catch (_) {
+      v3EmUso = conta;
+    }
+    return novo;
+  }
+
+  function converterV3(antigo) {
+    const times = antigo.times || [];
+    const rodadas = antigo.rodadasFinalizadas || [];
+    const jogadores = (antigo.jogadores || []).length ? antigo.jogadores : jogadoresDosTimes(times);
+    // Continua a numeração (lj-3, lp-2…) para não repetir id
+    const seq = (atual, itens) =>
+      Math.max(Number(atual) || 0, ...itens.map((x) => Number(/^l\w+-(\d+)$/.exec(x?.id)?.[1]) || 0));
+    return completar({
+      ...antigo,
+      jogadores,
+      times,
+      rodadasFinalizadas: rodadas,
+      seqJogador: seq(antigo.seqJogador, jogadores),
+      seqTime: seq(antigo.seqTime, times),
+      seqPartida: seq(antigo.seqPartida, [...rodadas, antigo.partida]),
+      lancesPendentes: [],
+      finalizarPendente: false,
+      quantidadeTimes: antigo.quantidadeTimes || Math.max(2, times.length),
+      status: antigo.partida || times.length || rodadas.length ? "EM_ANDAMENTO" : "AGUARDANDO",
+    });
+  }
+
+  /** O v3 não tinha lista de jogadores: eles só existiam dentro dos times. */
+  function jogadoresDosTimes(times) {
+    const mapa = new Map();
+    const incluir = (j, time, goleiro) => {
+      if (j?.id == null || mapa.has(String(j.id))) return;
+      mapa.set(String(j.id), {
+        ...j,
+        estrelas: goleiro ? 0 : Number(j.estrelas) || 3,
+        goleiro,
+        apto: j.apto !== false,
+        timeId: time.id,
+      });
+    };
+    times.forEach((t) => {
+      incluir(t?.goleiro, t, true);
+      (t?.jogadores || []).forEach((j) => incluir(j, t, !!j?.goleiro));
+    });
+    return [...mapa.values()];
+  }
+
+  /** Antes de escrever ou apagar: se o que está lá é ilegível, vai para a quarentena. */
+  function protegerAtual(conta, chave) {
+    const raw = Cofre.ler(STORE_KEY, conta);
+    if (raw === null || (bom?.chave === chave && bom.raw === raw) || interpretar(raw)) return;
+    isolarIlegivel(STORE_KEY, conta, raw);
+  }
+
+  /**
+   * Sem espaço, o último snapshot bom fica como está no celular e o novo vale na memória
+   * (o jogo e o envio à conta continuam); cada gravação seguinte tenta de novo.
+   */
+  function gravar(dados) {
+    const conta = Cofre.conta();
+    if (!conta) throw new Error("Entre na conta para salvar a pelada neste celular");
+    const chave = Cofre.chave(STORE_KEY, conta);
+    protegerAtual(conta, chave);
     dados.atualizadoEm = Date.now();
     dados.versao = 4;
     dados.modoOffline = true;
-    localStorage.setItem(STORE_KEY, JSON.stringify(dados));
+    const raw = JSON.stringify(dados);
+    try {
+      Cofre.gravar(STORE_KEY, raw, { dono: conta });
+    } catch (_) {
+      naoGravado = { chave, raw };
+      return;
+    }
+    if (naoGravado?.chave === chave) naoGravado = null;
+    bom = { chave, raw };
+    if (v3EmUso === conta) {
+      Cofre.remover(V3_KEY, conta);
+      v3EmUso = null;
+    }
   }
 
+  /** Há mudança que só existe na memória do app (fechar agora perderia). */
+  function temNaoGravado() {
+    const conta = Cofre.conta();
+    return !!conta && naoGravado?.chave === Cofre.chave(STORE_KEY, conta);
+  }
+
+  /** Apaga só o jogo da conta ativa. */
   function limpar() {
-    gravar(null);
+    const conta = Cofre.conta();
+    if (!conta) return;
+    const chave = Cofre.chave(STORE_KEY, conta);
+    protegerAtual(conta, chave);
+    if (naoGravado?.chave === chave) naoGravado = null;
+    if (bom?.chave === chave) bom = null;
+    Cofre.remover(STORE_KEY, conta);
+    // v3 em uso é este mesmo jogo; v3 que nunca foi lido não pode sumir nem voltar como jogo atual
+    const v3 = Cofre.ler(V3_KEY, conta);
+    if (v3EmUso === conta) Cofre.remover(V3_KEY, conta);
+    else if (v3 !== null) Cofre.quarentenar(V3_KEY, { ruim: v3, motivo: "conflito", dono: conta });
+    v3EmUso = null;
     LEGACY_KEYS.forEach((k) => localStorage.removeItem(k));
   }
 
@@ -114,7 +250,11 @@ const LocalJogo = (() => {
   }
 
   function mutar(fn) {
-    const atual = ler() || snapshotVazio();
+    const lido = ler();
+    if (!lido && perdeuSnapshot) {
+      throw new Error("Os dados da pelada neste celular estavam danificados. Guardamos uma cópia; abra de novo em Continuar.");
+    }
+    const atual = lido || snapshotVazio();
     const next = fn(atual) || atual;
     gravar(next);
     return next;
@@ -1200,6 +1340,7 @@ const LocalJogo = (() => {
     syncPausado,
     qtdPendentes,
     temJogoLocal,
+    temNaoGravado,
     temPartidaAberta,
     temRodadasOuPartida,
     temTimesOuRodadas,

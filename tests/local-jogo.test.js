@@ -1,30 +1,13 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const vm = require("node:vm");
-
-const js = (nome) => fs.readFileSync(path.join(__dirname, "../frontend/js", nome), "utf8");
-
-function memoria() {
-  const dados = new Map();
-  return {
-    getItem: (k) => (dados.has(k) ? dados.get(k) : null),
-    setItem: (k, v) => dados.set(k, String(v)),
-    removeItem: (k) => dados.delete(k),
-  };
-}
+const { js, memoria, carregarJogo } = require("./apoio");
 
 function novoJogo(nomes = ["Ana", "Bia", "Caio", "Davi"]) {
-  const LocalJogo = vm.runInNewContext(`${js("local-jogo.js")}\nLocalJogo;`, {
-    localStorage: memoria(),
-    console,
-    setTimeout,
-    clearTimeout,
-  });
-  LocalJogo.iniciarPeladaLocal({ peladaId: 7, nome: "Teste", quantidadeTimes: 2, jogadores: [] });
-  nomes.forEach((nome) => LocalJogo.adicionarJogador({ nome, estrelas: 3, goleiro: false }));
-  return LocalJogo;
+  const { jogo } = carregarJogo();
+  jogo.iniciarPeladaLocal({ peladaId: 7, nome: "Teste", quantidadeTimes: 2, jogadores: [] });
+  nomes.forEach((nome) => jogo.adicionarJogador({ nome, estrelas: 3, goleiro: false }));
+  return jogo;
 }
 
 function comPartidaAberta() {
