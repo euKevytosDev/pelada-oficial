@@ -3,7 +3,9 @@ package br.com.peladaoficial.repository;
 import br.com.peladaoficial.model.Pelada;
 import br.com.peladaoficial.model.StatusPelada;
 import br.com.peladaoficial.model.Usuario;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -35,4 +37,9 @@ public interface PeladaRepository extends JpaRepository<Pelada, Long> {
     Optional<Pelada> findByUsuarioAndChaveIdempotencia(Usuario usuario, String chaveIdempotencia);
 
     Optional<Pelada> findByIdAndUsuario(Long id, Usuario usuario);
+
+    /** SELECT ... FOR UPDATE: quem substitui ou apaga a pelada inteira passa um de cada vez. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Pelada p where p.id = :id and p.usuario = :usuario")
+    Optional<Pelada> travarPorIdEUsuario(@Param("id") Long id, @Param("usuario") Usuario usuario);
 }

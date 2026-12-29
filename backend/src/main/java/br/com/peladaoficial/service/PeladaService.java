@@ -842,7 +842,7 @@ public class PeladaService {
      */
     @Transactional
     public void removerPelada(Long id) {
-        Pelada pelada = buscar(id);
+        Pelada pelada = travar(id);
         if (pelada.getStatus() == StatusPelada.EM_ANDAMENTO) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Não dá para apagar a pelada em andamento — continue ou encerre antes");
@@ -853,7 +853,7 @@ public class PeladaService {
                         "Não dá para apagar a pelada em andamento — continue ou encerre antes");
             }
         });
-        excluirPeladaDoBanco(pelada);
+        excluirPeladaDoBanco(id);
     }
 
     /**
@@ -862,52 +862,33 @@ public class PeladaService {
      */
     @Transactional
     public void descartarPelada(Long id) {
-        Pelada pelada = buscar(id);
+        Pelada pelada = travar(id);
         if (pelada.getStatus() != StatusPelada.AGUARDANDO || partidaRepository.countByPeladaId(id) > 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Esta pelada já começou e não pode ser cancelada. Continue e finalize.");
         }
-        excluirPeladaDoBanco(pelada);
+        excluirPeladaDoBanco(id);
+    }
+
+    private Pelada travar(Long id) {
+        return peladaRepository.travarPorIdEUsuario(id, authSupport.usuarioAtual())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pelada não encontrada"));
     }
 
     /**
-     * Apaga a pelada e tudo que o relatório mensal lê dela.
-     * A ordem importa: evento aponta para partida, time e jogador;
-     * partida aponta para time; jogador aponta para time.
-     * Sem isso o banco recusa o delete, a pelada some só da tela e continua no relatório.
+     * Apaga a pelada e tudo que o relatório mensal lê dela. A pelada já vem travada por quem chama.
+     * A ordem importa: observação e evento apontam para jogador; evento aponta para partida e time;
+     * partida e jogador apontam para time.
      */
-    private void excluirPeladaDoBanco(Pelada pelada) {
-        Long id = pelada.getId();
-
+    private void excluirPeladaDoBanco(Long id) {
         observacaoRepository.deleteByPeladaId(id);
-        observacaoRepository.flush();
-
-        List<Partida> partidas = partidaRepository.findByPeladaIdOrderByNumeroRodadaDesc(id);
-        for (Partida partida : partidas) {
-            eventoRepository.deleteAll(eventoRepository.findByPartidaIdOrderByOcorridoEmAsc(partida.getId()));
-        }
-        eventoRepository.flush();
-        partidaRepository.deleteAll(partidas);
-        partidaRepository.flush();
-
-        List<Jogador> jogadores = jogadorRepository.findByPeladaIdOrderByNomeAsc(id);
-        for (Jogador jogador : jogadores) {
-            jogador.setTime(null);
-        }
-        jogadorRepository.flush();
-
-        timeRepository.deleteAll(timeRepository.findByPeladaIdOrderByPontosDescIdAsc(id));
-        timeRepository.flush();
-
-        jogadorRepository.deleteAll(jogadores);
-        jogadorRepository.flush();
-
-        pelada.getPartidas().clear();
-        pelada.getTimes().clear();
-        pelada.getJogadores().clear();
-        peladaRepository.flush();
-
-        peladaRepository.delete(pelada);
+        eventoRepository.deleteByPeladaId(id);
+        partidaRepository.deleteByPeladaId(id);
+        jogadorRepository.clearTimeByPeladaId(id);
+        timeRepository.deleteByPeladaId(id);
+        jogadorRepository.deleteByPeladaId(id);
+        // Os deletes em lote limpam o contexto: recarrega a pelada, já sem filhos
+        peladaRepository.deleteById(id);
         peladaRepository.flush();
     }
 }

@@ -51,7 +51,8 @@ public class SyncCompletaService {
 
     @Transactional
     public Map<String, Object> sincronizar(Long peladaId, SyncCompletaRequest request) {
-        Pelada pelada = peladaRepository.findByIdAndUsuario(peladaId, authSupport.usuarioAtual())
+        // Trava até o commit: reenvio ou exclusão simultânea espera, em vez de misturar os dados
+        Pelada pelada = peladaRepository.travarPorIdEUsuario(peladaId, authSupport.usuarioAtual())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pelada não encontrada"));
         // Permite reenviar snapshot mesmo se o cliente já marcou ENCERRADA
         // (encerrar rápido no app para sumir de "Continuar", sync completo depois).
@@ -358,6 +359,8 @@ public class SyncCompletaService {
     private void criarObservacoes(Pelada pelada,
                                   List<SyncCompletaRequest.ObservacaoSync> snapshot,
                                   Map<String, Jogador> jogadores) {
+        // Celulares que importaram cópias antigas as mandam de volta: grava uma de cada
+        Set<List<Object>> gravadas = new HashSet<>();
         for (SyncCompletaRequest.ObservacaoSync item : lista(snapshot)) {
             Jogador jogador = item.getJogadorClientId() == null || item.getJogadorClientId().isBlank()
                     ? null
@@ -368,6 +371,9 @@ public class SyncCompletaService {
                 throw erro("Digite o texto da observação");
             }
             String tipo = valorOuPadrao(item.getTipo(), "OBSERVACAO").toUpperCase();
+            if (!gravadas.add(Arrays.asList(jogador != null ? jogador.getId() : null, tipo, horario, texto))) {
+                continue;
+            }
             observacaoRepository.save(new ObservacaoPelada(pelada, jogador, tipo, horario, texto));
         }
     }

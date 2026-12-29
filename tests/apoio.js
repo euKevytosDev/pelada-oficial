@@ -80,9 +80,9 @@ function novoContexto({ storage = memoria(), usuario = { id: 1, nome: "Ana" } } 
     createElement: () => elemento(),
     querySelector: (sel) =>
       sel === ".tela.ativa"
-        ? [...elementos.values()].find((e) => e.id.startsWith("tela-") && e.classList.contains("ativa")) || null
+        ? [...elementos.values()].find((e) => String(e.id).startsWith("tela-") && e.classList.contains("ativa")) || null
         : porSeletor.get(sel) || porSeletor.set(sel, elemento()).get(sel),
-    querySelectorAll: (sel) => (sel === ".tela" ? [...elementos.values()].filter((e) => e.id.startsWith("tela-")) : []),
+    querySelectorAll: (sel) => (sel === ".tela" ? [...elementos.values()].filter((e) => String(e.id).startsWith("tela-")) : []),
     addEventListener() {},
   };
   const c = {

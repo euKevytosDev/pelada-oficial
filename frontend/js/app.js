@@ -883,14 +883,28 @@ function temSyncJogoPendente() {
 
 const TELAS_COM_FAIXA = ["tela-inicio", "tela-times", "tela-partida", "tela-classificacao"];
 
-/** Faixa fixa enquanto o jogo aberto tem mudança que a conta ainda não confirmou. */
+/** Súmula aberta na tela que ainda está na fila de envio. */
+function sumulaDaTelaNaFila() {
+  if (telaAtivaId() !== "tela-fim" || estado.sumulaManual) return null;
+  const id = String(estado.peladaId ?? "");
+  return (
+    lerFilaSyncEncerrar().find((x) => [x.peladaId, x.peladaIdLocal].some((y) => y !== undefined && String(y ?? "") === id)) ||
+    null
+  );
+}
+
+/** Faixa fixa enquanto o jogo aberto, ou a súmula na tela, ainda não foi confirmado pela conta. */
 function atualizarFaixaEnvio() {
   const faixa = document.getElementById("faixa-envio");
   if (!faixa) return;
+  const sumula = sumulaDaTelaNaFila();
   const marca = lerSyncJogoPendente();
   const local = marca && TELAS_COM_FAIXA.includes(telaAtivaId()) ? jogoLocalAberto() : null;
-  const mostrar = !!local?.peladaId && String(local.peladaId) === String(marca.peladaId);
+  const jogo = !!local?.peladaId && String(local.peladaId) === String(marca.peladaId);
+  const mostrar = !!sumula || jogo;
   faixa.classList.toggle("oculto", !mostrar);
+  // Na súmula, a faixa e o texto de status diriam a mesma coisa
+  document.getElementById("status-sync-fim")?.classList.toggle("oculto", !!sumula || !statusFim.estado);
   if (!mostrar) return;
   // Abaixo do "voltar"/título da tela: acima dele, empurraria texto branco para o fundo claro
   const topo = [
@@ -899,11 +913,19 @@ function atualizarFaixaEnvio() {
     ),
   ].pop();
   if (topo && topo.nextElementSibling !== faixa) topo.after(faixa);
-  const onde = LocalJogo.temNaoGravado() ? "Ainda não coube neste celular: não feche o app" : "Salvo neste celular";
-  document.getElementById("txt-faixa-envio").textContent = sincronizandoJogo
-    ? `${onde}. Enviando para a conta…`
-    : `${onde}; envio pendente.${marca.recusa ? ` A conta não aceitou: ${marca.recusa}` : ""}`;
-  document.getElementById("btn-reenviar-jogo").disabled = sincronizandoJogo;
+
+  const enviando = sumula ? !!_envioFilaEncerrar : sincronizandoJogo;
+  const onde = sumula
+    ? "Súmula salva neste celular"
+    : LocalJogo.temNaoGravado()
+      ? "Ainda não coube neste celular: não feche o app"
+      : "Salvo neste celular";
+  const recusa = sumula ? statusFim.estado === "erro" && statusFim.texto : marca.recusa && `A conta não aceitou: ${marca.recusa}`;
+  let texto = `${onde}; envio pendente.`;
+  if (enviando && navigator.onLine !== false) texto = `${onde}. Enviando para a conta…`;
+  else if (recusa) texto = sumula ? recusa : `${texto} ${recusa}`;
+  document.getElementById("txt-faixa-envio").textContent = texto;
+  document.getElementById("btn-reenviar-jogo").disabled = enviando;
 }
 
 function marcarSnapshotConfirmado(peladaId) {
@@ -927,7 +949,11 @@ async function encerrarResiduosAtivosNoServidor() {
   /* no-op de propósito: não encerrar peladas ativas no servidor pela home */
 }
 
+/** Último resultado do envio da súmula (a faixa usa o motivo da recusa). */
+let statusFim = { estado: null, texto: "" };
+
 function atualizarStatusSyncFim(estadoSync, texto) {
+  statusFim = { estado: estadoSync || null, texto: texto || "" };
   const el = document.getElementById("status-sync-fim");
   if (!el) return;
   el.classList.remove("oculto", "ok", "erro", "enviando");
@@ -944,6 +970,7 @@ function atualizarStatusSyncFim(estadoSync, texto) {
     el.classList.add("oculto");
     el.textContent = "";
   }
+  atualizarFaixaEnvio();
 }
 
 /** Apaga no servidor em segundo plano (sem travar a tela). */
@@ -1068,10 +1095,12 @@ function sincronizarEncerrarPendente() {
   if (_envioFilaEncerrar) return _envioFilaEncerrar;
   _envioFilaEncerrar = enviarFilaEncerrar().finally(() => {
     _envioFilaEncerrar = null;
+    atualizarFaixaEnvio();
     atualizarAvisoSumulaPendente();
     atualizarAvisoArmazenamento();
     atualizarBloqueiosDeJogo();
   });
+  atualizarFaixaEnvio();
   return _envioFilaEncerrar;
 }
 
@@ -3762,7 +3791,9 @@ function mostrarPeladaFinalizada(peladaId, resumo, statusSync) {
   renderResumoOficial(resumo);
   atualizarStatusSyncFim(statusSync);
   mostrarTela("tela-fim");
-  toast("Pelada encerrada — súmula pronta");
+  if (statusSync === "ok") toast("Pelada encerrada — súmula pronta");
+  else if (navigator.onLine === false) toast("Sem internet: súmula salva neste celular, envio pendente");
+  else toast("Pelada encerrada — súmula salva neste celular");
 }
 
 /* ---------- eventos ---------- */
@@ -4409,7 +4440,11 @@ document.getElementById("btn-recriar-sumula")?.addEventListener("click", (e) => 
   }).catch((err) => toast(err.message));
 });
 
-document.getElementById("btn-reenviar-jogo")?.addEventListener("click", async () => {
+document.getElementById("btn-reenviar-jogo")?.addEventListener("click", async (e) => {
+  if (sumulaDaTelaNaFila()) {
+    await enviarSumulasPendentes(e.currentTarget);
+    return;
+  }
   const enviou = await sincronizarJogoAgora();
   toast(enviou ? "Enviado para a sua conta" : "Ainda não deu para enviar. O jogo continua salvo neste celular.");
 });
@@ -4869,24 +4904,25 @@ document.getElementById("btn-ver-sumula-pendente")?.addEventListener("click", ()
   abrirSumulaPendente();
 });
 
-document.getElementById("btn-enviar-sumula-pendente")?.addEventListener("click", async (e) => {
-  const btn = e.currentTarget;
+/** Toque em "Enviar agora"/"Reenviar agora". Devolve true se a fila esvaziou. */
+async function enviarSumulasPendentes(btn) {
   btn.disabled = true;
   try {
     await criarPeladaDasSumulasAvulsas();
     await sincronizarEncerrarPendente();
   } catch (err) {
     toast(err.message);
-    return;
+    return false;
   } finally {
     btn.disabled = false;
   }
-  if (lerFilaSyncEncerrar().length) {
-    toast("Ainda não deu para enviar. Tentaremos de novo quando a rede voltar.");
-  } else {
-    toast("Súmula enviada para a sua conta");
-    entrarNaHome().catch(() => {});
-  }
+  const enviou = !lerFilaSyncEncerrar().length;
+  toast(enviou ? "Súmula enviada para a sua conta" : "Ainda não deu para enviar. Tentaremos de novo quando a rede voltar.");
+  return enviou;
+}
+
+document.getElementById("btn-enviar-sumula-pendente")?.addEventListener("click", async (e) => {
+  if (await enviarSumulasPendentes(e.currentTarget)) entrarNaHome().catch(() => {});
 });
 
 document.getElementById("btn-salvar-times")?.addEventListener("click", async () => {

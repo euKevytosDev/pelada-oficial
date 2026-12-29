@@ -404,6 +404,78 @@ test("faixa: não aparece para jogo de outra pelada nem na súmula", async () =>
   assert.equal(t.visivel("faixa-envio"), false);
 });
 
+/* ---------- faixa na súmula finalizada ---------- */
+
+/** Joga uma rodada e toca em Finalizar pelada, como o botão da classificação. */
+async function finalizarPelada(t) {
+  jogoLocal(t);
+  comRodada(t);
+  await t.r("encerrarPelada()");
+  const envio = t.r("sincronizarEncerrarPendente()");
+  return envio;
+}
+
+test("súmula offline: aviso e faixa dizem que o envio está pendente", async () => {
+  const t = app(conta(), { sync: 0 });
+  t.c.navigator.onLine = false;
+  jogoLocal(t);
+  comRodada(t);
+  await t.r("encerrarPelada()");
+  // Já na abertura da súmula, sem esperar o envio falhar
+  assert.equal(t.tela(), "tela-fim");
+  assert.match(t.toasts().at(-1), /envio pendente/);
+  assert.equal(t.visivel("faixa-envio"), true);
+  assert.match(t.el("txt-faixa-envio").textContent, /^Súmula salva neste celular; envio pendente\.$/);
+  assert.equal(t.visivel("status-sync-fim"), false);
+
+  await t.r("sincronizarEncerrarPendente()");
+  assert.equal(t.visivel("faixa-envio"), true);
+  assert.equal(t.el("btn-reenviar-jogo").disabled, false);
+  assert.equal(t.visivel("status-sync-fim"), false);
+});
+
+test("súmula offline: Reenviar agora envia, some a faixa e mostra que está na conta", async () => {
+  const t = app(conta(), { sync: 0 });
+  await finalizarPelada(t);
+  await t.clicar("btn-reenviar-jogo");
+  assert.match(t.toasts().at(-1), /Ainda não deu/);
+  assert.equal(t.visivel("faixa-envio"), true);
+
+  t.falhas = {};
+  t.r("PeladaAPI.sincronizarCompleta = async () => ({ pelada: { id: 7, nome: 'Local' } })");
+  await t.clicar("btn-reenviar-jogo");
+  assert.equal(t.r("lerFilaSyncEncerrar().length"), 0);
+  assert.equal(t.visivel("faixa-envio"), false);
+  assert.equal(t.visivel("status-sync-fim"), true);
+  assert.equal(t.el("status-sync-fim").textContent, "Salvo na sua conta.");
+  assert.equal(t.tela(), "tela-fim");
+});
+
+test("súmula: envio em andamento e envio que falha com internet", async () => {
+  const t = app();
+  let falharEnvio;
+  t.c.__envio = new Promise((_, rej) => (falharEnvio = rej));
+  t.r("PeladaAPI.sincronizarCompleta = () => __envio");
+  const envio = finalizarPelada(t);
+  await esperar();
+  assert.match(t.el("txt-faixa-envio").textContent, /Enviando para a conta/);
+  assert.equal(t.el("btn-reenviar-jogo").disabled, true);
+  falharEnvio(new Error("sem rede"));
+  await envio;
+  assert.match(t.el("txt-faixa-envio").textContent, /envio pendente/);
+  assert.equal(t.el("btn-reenviar-jogo").disabled, false);
+});
+
+test("súmula: a faixa não aparece ao abrir outra, já salva na conta", async () => {
+  const t = app(conta(), { sync: 0 });
+  await finalizarPelada(t);
+  t.r("PeladaAPI.resumo = async (id) => ({ pelada: { id } })");
+  await t.r("abrirSumulaPelada(99)");
+  assert.equal(t.tela(), "tela-fim");
+  assert.equal(t.visivel("faixa-envio"), false);
+  assert.equal(t.visivel("status-sync-fim"), false);
+});
+
 /* ---------- tempo limite ---------- */
 
 /** Servidor que aceita a conexão e nunca responde; os temporizadores disparam na hora. */
