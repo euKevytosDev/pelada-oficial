@@ -47,9 +47,14 @@ public class PeladaController {
         this.syncCompletaService = syncCompletaService;
     }
 
+    /**
+     * Cria a pelada. Repetir a mesma Idempotency-Key devolve a pelada já criada.
+     * 409 se a conta já tem pelada aberta com times ou partidas.
+     */
     @PostMapping
-    public Map<String, Object> criar(@Valid @RequestBody CriarPeladaRequest request) {
-        return toPeladaMap(peladaService.criar(request));
+    public Map<String, Object> criar(@Valid @RequestBody CriarPeladaRequest request,
+                                     @RequestHeader(value = "Idempotency-Key", required = false) String chave) {
+        return toPeladaMap(peladaService.criar(request, chave));
     }
 
     @GetMapping
@@ -110,7 +115,7 @@ public class PeladaController {
         peladaService.removerPelada(id);
     }
 
-    /** Cancela pelada em criação/sorteio — some do histórico mesmo se ainda estiver ativa. */
+    /** Cancela pelada em preparação. 409 se já saiu de AGUARDANDO ou tem partidas. */
     @DeleteMapping("/{id}/descartar")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void descartar(@PathVariable Long id) {
@@ -222,18 +227,20 @@ public class PeladaController {
         return resumoService.montar(id);
     }
 
+    /** Encerra a pelada. 409 se o servidor não tem times nem partidas (a súmula está só no celular). */
     @PostMapping("/{id}/encerrar")
     public Map<String, Object> encerrar(@PathVariable Long id) {
         peladaService.encerrar(id);
         return resumoService.montar(id);
     }
 
-    /** Encerra todas as peladas ainda abertas da conta (some de Continuar). */
+    /** Encerra as peladas abertas que têm súmula no servidor; as vazias ficam abertas (ignoradas). */
     @PostMapping("/encerrar-ativas")
     public Map<String, Object> encerrarAtivas() {
-        int n = peladaService.encerrarTodasAtivas();
+        PeladaService.EncerramentoAtivas r = peladaService.encerrarTodasAtivas();
         Map<String, Object> out = new HashMap<>();
-        out.put("encerradas", n);
+        out.put("encerradas", r.encerradas());
+        out.put("ignoradas", r.ignoradas());
         return out;
     }
 

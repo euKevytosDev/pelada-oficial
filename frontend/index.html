@@ -18,7 +18,7 @@
       } catch (_) { }
     })();
   </script>
-  <link rel="stylesheet" href="css/estilo.css?v=20261214b" />
+  <link rel="stylesheet" href="css/estilo.css?v=20261229a" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -177,6 +177,7 @@
             completo</button>
           <button type="button" class="btn btn-secundario btn-block" id="btn-relatorio-mensal" data-pro-feature>Relatório do mês</button>
         </div>
+        <p class="dica oculto" id="aviso-nova-pelada">Para começar outra pelada, continue a atual e toque em Finalizar pelada.</p>
         <form id="form-nova-pelada" class="card-form">
           <label>
             Nome da pelada
@@ -561,11 +562,13 @@
 
       <section class="tela" id="tela-times">
         <button type="button" class="btn-voltar-suave" id="btn-voltar-jogadores">← Voltar aos jogadores</button>
+        <button type="button" class="btn-voltar-suave oculto" id="btn-voltar-classificacao">← Voltar à classificação</button>
         <div id="grade-times" class="grade-times"></div>
         <div class="acoes-fixas">
           <button type="button" class="btn btn-secundario" id="btn-salvar-times">Salvar times</button>
           <button type="button" class="btn btn-secundario" id="btn-re-sortear">Sortear de novo</button>
           <button type="button" class="btn btn-principal" id="btn-ir-partida">Iniciar partida</button>
+          <button type="button" class="btn btn-link-perigo" id="btn-encerrar-pelada-times">Finalizar pelada</button>
         </div>
       </section>
 
@@ -740,11 +743,11 @@
   </div>
 
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="js/api.js?v=20261214c"></script>
+  <script src="js/api.js?v=20261229a"></script>
   <script src="js/config.js?v=20261028g"></script>
   <script src="js/play-billing.js?v=20260915d"></script>
   <script src="js/plano.js?v=20260915j"></script>
-  <script src="js/local-jogo.js?v=20261214a"></script>
+  <script src="js/local-jogo.js?v=20261229a"></script>
   <script src="js/premio-fotos.js?v=20261013a"></script>
   <script src="js/pdf-download.js?v=20261028f"></script>
   <script src="js/resumo.js?v=20261117b"></script>
@@ -752,7 +755,7 @@
   <script src="js/sumula-manual.js?v=20261019a"></script>
   <script src="js/penaltis.js?v=20261006b"></script>
   <script src="js/celebracao.js?v=20261203b"></script>
-  <script src="js/app.js?v=20261215a"></script>
+  <script src="js/app.js?v=20261229a"></script>
 </body>
 
 </html>

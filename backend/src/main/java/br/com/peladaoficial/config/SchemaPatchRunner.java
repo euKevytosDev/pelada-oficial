@@ -88,6 +88,13 @@ public class SchemaPatchRunner implements ApplicationRunner {
             jdbc.execute("ALTER TABLE peladas ADD COLUMN IF NOT EXISTS goleiro_campeao_penaltis varchar(80)");
             jdbc.execute("ALTER TABLE peladas ADD COLUMN IF NOT EXISTS penaltis_json text");
             log.info("Schema OK: colunas peladas de pênaltis verificadas");
+
+            jdbc.execute("ALTER TABLE peladas ADD COLUMN IF NOT EXISTS chave_idempotencia varchar(80)");
+            jdbc.execute("""
+                CREATE UNIQUE INDEX IF NOT EXISTS uk_peladas_usuario_chave_idempotencia
+                ON peladas (usuario_id, chave_idempotencia)
+                """);
+            log.info("Schema OK: peladas.chave_idempotencia verificada");
         } catch (Exception e) {
             // H2 em alguns modos pode não aceitar IF NOT EXISTS da mesma forma — não derruba o app
             log.warn("Não foi possível garantir colunas de schema: {}", e.getMessage());

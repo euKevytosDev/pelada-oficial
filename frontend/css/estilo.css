@@ -1843,6 +1843,10 @@ html[data-theme="dark"] .btn-apagar {
   color: var(--texto);
 }
 
+#aviso-nova-pelada {
+  color: var(--texto);
+}
+
 .aviso-sumula-pendente .dica {
   text-align: left;
   margin: 6px 0 12px;

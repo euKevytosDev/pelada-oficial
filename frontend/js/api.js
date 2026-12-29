@@ -70,6 +70,13 @@ function forcarLogout(mensagem) {
   throw new Error(mensagem || "Faça login para continuar");
 }
 
+/** Erro com o status HTTP: quem chama separa recusa definitiva (4xx) de rede/servidor fora. */
+function erroHttp(mensagem, status) {
+  const err = new Error(mensagem);
+  err.status = status;
+  return err;
+}
+
 function pareceServidorAcordando(resposta, corpoTexto) {
   if ([502, 503, 504].includes(resposta.status)) return true;
   if (resposta.status === 404) {
@@ -177,7 +184,7 @@ async function api(caminho, opcoes = {}) {
       if (!valida) {
         forcarLogout("Sessão expirada. Entre de novo.");
       }
-      throw new Error(mensagem || "Conexão oscilou. Toque de novo em Continuar.");
+      throw erroHttp(mensagem || "Conexão oscilou. Toque de novo em Continuar.", resposta.status);
     }
 
     if ([502, 503, 504].includes(resposta.status) && tentativa < maxTentativas) {
@@ -187,7 +194,8 @@ async function api(caminho, opcoes = {}) {
 
     if (!resposta.ok) {
       const texto = await resposta.clone().text();
-      if (pareceServidorAcordando(resposta, texto) && tentativa < maxTentativas) {
+      const acordando = pareceServidorAcordando(resposta, texto);
+      if (acordando && tentativa < maxTentativas) {
         await sleep(2000 * tentativa);
         continue;
       }
@@ -198,7 +206,8 @@ async function api(caminho, opcoes = {}) {
       } catch (_) {
         if (texto && texto.length < 120) mensagem = texto;
       }
-      throw new Error(mensagem);
+      // 404 do proxy não é "pelada não existe"
+      throw erroHttp(mensagem, acordando ? 503 : resposta.status);
     }
 
     if (resposta.status === 204) {
@@ -239,7 +248,14 @@ const AuthAPI = {
 };
 
 const PeladaAPI = {
-  criar: (dados) => api("/peladas", { method: "POST", body: JSON.stringify(dados) }),
+  /** Sem retry automático; reenviar com a mesma chave devolve a mesma pelada. */
+  criar: (dados, chaveIdempotencia) =>
+    api("/peladas", {
+      method: "POST",
+      body: JSON.stringify(dados),
+      headers: chaveIdempotencia ? { "Idempotency-Key": chaveIdempotencia } : {},
+      retry: false,
+    }),
   listarMinhas: () => api("/peladas"),
   ativa: () => api("/peladas/ativa"),
   retomar: () => api("/peladas/ativa/retomar"),
@@ -296,7 +312,7 @@ const PeladaAPI = {
   apagar: (peladaId) =>
     api(`/peladas/${peladaId}`, { method: "DELETE", retry: 2 }),
   descartar: (peladaId) =>
-    api(`/peladas/${peladaId}/descartar`, { method: "DELETE", retry: 2 }),
+    api(`/peladas/${peladaId}/descartar`, { method: "DELETE", retry: false }),
   retomarPorId: (peladaId) => api(`/peladas/${peladaId}/retomar`),
   resumo: async (peladaId) => {
     try {

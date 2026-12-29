@@ -71,17 +71,37 @@ public class PeladaService {
         this.usuarioRepository = usuarioRepository;
     }
 
+    /** Resultado de encerrar-ativas: vazias não fecham, a súmula delas ainda está no celular. */
+    public record EncerramentoAtivas(int encerradas, int ignoradas) {
+    }
+
+    private static final int TAMANHO_MAX_CHAVE = 80;
+
+    /**
+     * Cria a pelada da conta.
+     * A conta fica travada durante a criação: dois toques ou um reenvio nunca criam duas.
+     *
+     * @param chaveIdempotencia Idempotency-Key do cliente (opcional); repetida, devolve a mesma pelada
+     */
     @Transactional
-    public Pelada criar(CriarPeladaRequest request) {
-        Usuario dono = authSupport.usuarioAtual();
+    public Pelada criar(CriarPeladaRequest request, String chaveIdempotencia) {
+        String chave = normalizarChave(chaveIdempotencia);
+        Usuario dono = travarUsuario(authSupport.usuarioAtual().getId());
+
+        if (chave != null) {
+            Optional<Pelada> jaCriada = peladaRepository.findByUsuarioAndChaveIdempotencia(dono, chave);
+            if (jaCriada.isPresent()) return jaCriada.get();
+        }
+
         exigirQuantidadeTimes(dono, request.getQuantidadeTimes());
-        // Uma ativa por vez — evita fantasma em "Continuar pelada"
-        encerrarAtivasDoUsuario(dono);
+        liberarContaParaNovaPelada(dono);
+
         Pelada pelada = new Pelada();
         pelada.setNome(request.getNome());
         pelada.setQuantidadeTimes(request.getQuantidadeTimes());
         pelada.setStatus(StatusPelada.AGUARDANDO);
         pelada.setUsuario(dono);
+        pelada.setChaveIdempotencia(chave);
         pelada = peladaRepository.save(pelada);
 
         if (!Boolean.FALSE.equals(request.getImportarElenco())) {
@@ -90,26 +110,65 @@ public class PeladaService {
         return pelada;
     }
 
-    /** Encerra todas as peladas AGUARDANDO/EM_ANDAMENTO da conta. */
-    @Transactional
-    public int encerrarTodasAtivas() {
-        return encerrarAtivasDoUsuario(authSupport.usuarioAtual());
+    private static String normalizarChave(String chave) {
+        if (chave == null || chave.isBlank()) return null;
+        String limpa = chave.trim();
+        if (limpa.length() > TAMANHO_MAX_CHAVE) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Idempotency-Key deve ter até " + TAMANHO_MAX_CHAVE + " caracteres");
+        }
+        return limpa;
     }
 
-    /** Ao criar nova pelada / limpar fantasmas: encerra AGUARDANDO e EM_ANDAMENTO. */
-    private int encerrarAtivasDoUsuario(Usuario dono) {
-        List<Pelada> ativas = peladaRepository.findByUsuarioAndStatusInOrderByCriadaEmDesc(
-                dono,
-                List.of(StatusPelada.AGUARDANDO, StatusPelada.EM_ANDAMENTO)
-        );
-        if (ativas == null || ativas.isEmpty()) return 0;
-        LocalDateTime agora = LocalDateTime.now();
-        for (Pelada p : ativas) {
-            p.setStatus(StatusPelada.ENCERRADA);
-            p.setEncerradaEm(agora);
+    /**
+     * Uma ativa por vez. Pelada com times ou partidas nunca é encerrada por aqui (409);
+     * só rascunho vazio fecha, para não virar fantasma em "Continuar pelada".
+     */
+    private void liberarContaParaNovaPelada(Usuario dono) {
+        List<Pelada> ativas = listarAtivas(dono);
+        for (Pelada ativa : ativas) {
+            if (!semSumulaNoServidor(ativa)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Você já tem uma pelada em andamento (" + ativa.getNome()
+                                + "). Continue e finalize antes de começar outra.");
+            }
         }
-        peladaRepository.saveAll(ativas);
-        return ativas.size();
+        LocalDateTime agora = LocalDateTime.now();
+        for (Pelada rascunho : ativas) {
+            rascunho.setStatus(StatusPelada.ENCERRADA);
+            rascunho.setEncerradaEm(agora);
+        }
+    }
+
+    /** Encerra as peladas abertas da conta que já têm súmula no servidor. */
+    @Transactional
+    public EncerramentoAtivas encerrarTodasAtivas() {
+        int encerradas = 0;
+        int ignoradas = 0;
+        LocalDateTime agora = LocalDateTime.now();
+        for (Pelada ativa : listarAtivas(authSupport.usuarioAtual())) {
+            if (semSumulaNoServidor(ativa)) {
+                ignoradas++;
+                continue;
+            }
+            ativa.setStatus(StatusPelada.ENCERRADA);
+            ativa.setEncerradaEm(agora);
+            encerradas++;
+        }
+        return new EncerramentoAtivas(encerradas, ignoradas);
+    }
+
+    private List<Pelada> listarAtivas(Usuario dono) {
+        return peladaRepository.findByUsuarioAndStatusInOrderByCriadaEmDesc(
+                dono, List.of(StatusPelada.AGUARDANDO, StatusPelada.EM_ANDAMENTO));
+    }
+
+    /** Mesmo critério do sync: sem times e sem partidas gravados, o jogo ainda está só no celular. */
+    private boolean semSumulaNoServidor(Pelada pelada) {
+        return SyncSnapshotGuard.encerrarSemSumula(
+                (int) timeRepository.countByPeladaId(pelada.getId()),
+                (int) partidaRepository.countByPeladaId(pelada.getId()),
+                0, 0);
     }
 
     private void exigirQuantidadeTimes(Usuario usuario, Integer quantidade) {
@@ -162,8 +221,8 @@ public class PeladaService {
         return itens;
     }
 
-    /** SELECT ... FOR UPDATE na conta: uma gravação de elenco por usuário de cada vez. */
-    private Usuario travarElencoDoUsuario(Long usuarioId) {
+    /** SELECT ... FOR UPDATE na conta: serializa criar pelada e gravar elenco do mesmo usuário. */
+    private Usuario travarUsuario(Long usuarioId) {
         return usuarioRepository.travarPorId(usuarioId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Faça login para continuar"));
     }
@@ -174,7 +233,7 @@ public class PeladaService {
      */
     private int salvarElencoSnapshotPara(Usuario dono, List<ElencoItemRequest> itens) {
         List<ElencoItemRequest> unicos = deduplicarElenco(itens);
-        Usuario travado = travarElencoDoUsuario(dono.getId());
+        Usuario travado = travarUsuario(dono.getId());
         if (unicos.isEmpty()) {
             return elencoRepository.findByUsuarioOrderByGoleiroAscNomeAsc(travado).size();
         }
@@ -674,9 +733,15 @@ public class PeladaService {
         return listarTimes(peladaId);
     }
 
+    /** Repetir em pelada já encerrada não muda nada (preserva a janela de 24h para reabrir). */
     @Transactional
     public Pelada encerrar(Long peladaId) {
         Pelada pelada = buscar(peladaId);
+        if (pelada.getStatus() == StatusPelada.ENCERRADA) return pelada;
+        if (semSumulaNoServidor(pelada)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "A súmula ainda não chegou ao servidor. Abra a pelada no celular que jogou e finalize de novo.");
+        }
         pelada.setStatus(StatusPelada.ENCERRADA);
         pelada.setEncerradaEm(LocalDateTime.now());
         return pelada;
@@ -792,12 +857,16 @@ public class PeladaService {
     }
 
     /**
-     * Descarta a pelada atual (cadastro/sorteio) sem ir para o histórico.
-     * Usado pelo botão Cancelar pelada — remove mesmo se ainda estiver ativa.
+     * Descarta a pelada em preparação sem ir para o histórico (botão Cancelar pelada).
+     * Só AGUARDANDO e sem partidas: pelada em jogo ou encerrada nunca é apagada por aqui.
      */
     @Transactional
     public void descartarPelada(Long id) {
         Pelada pelada = buscar(id);
+        if (pelada.getStatus() != StatusPelada.AGUARDANDO || partidaRepository.countByPeladaId(id) > 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Esta pelada já começou e não pode ser cancelada. Continue e finalize.");
+        }
         excluirPeladaDoBanco(pelada);
     }
 

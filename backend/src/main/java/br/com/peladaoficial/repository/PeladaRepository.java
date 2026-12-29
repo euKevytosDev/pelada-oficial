@@ -32,5 +32,7 @@ public interface PeladaRepository extends JpaRepository<Pelada, Long> {
     List<Pelada> findByUsuarioAndStatusInOrderByCriadaEmDesc(
             Usuario usuario, List<StatusPelada> status);
 
+    Optional<Pelada> findByUsuarioAndChaveIdempotencia(Usuario usuario, String chaveIdempotencia);
+
     Optional<Pelada> findByIdAndUsuario(Long id, Usuario usuario);
 }

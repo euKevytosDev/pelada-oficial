@@ -4,6 +4,7 @@
   "private": true,
   "description": "Rei da Pelada — app Android (Capacitor) + site",
   "scripts": {
+    "test": "node --test tests/",
     "cap:sync": "npx cap sync",
     "cap:android": "npx cap open android"
   },

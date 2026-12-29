@@ -13,7 +13,10 @@ import java.util.List;
  * Uma sessão de pelada (do cadastro até "Encerrar pelada").
  */
 @Entity
-@Table(name = "peladas")
+@Table(name = "peladas", indexes = @Index(
+        name = "uk_peladas_usuario_chave_idempotencia",
+        columnList = "usuario_id, chave_idempotencia",
+        unique = true))
 @Getter
 @Setter
 @NoArgsConstructor
@@ -51,6 +54,10 @@ public class Pelada {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "usuario_id")
     private Usuario usuario;
+
+    /** Idempotency-Key do POST que criou a pelada: repetir a chave devolve esta mesma pelada. */
+    @Column(name = "chave_idempotencia", length = 80)
+    private String chaveIdempotencia;
 
     @OneToMany(mappedBy = "pelada", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Jogador> jogadores = new ArrayList<>();

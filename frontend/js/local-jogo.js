@@ -124,8 +124,19 @@ const LocalJogo = (() => {
     return (ler()?.jogadores || []).slice();
   }
 
+  /** Mesmo critério do elenco da conta: nome (sem caixa/espaços) + linha/goleiro. */
+  function exigirNomeLivre(s, nome, goleiro, ignorarId = null) {
+    const chave = (n) => String(n || "").trim().toLowerCase();
+    if (!chave(nome)) throw new Error("Informe o nome");
+    const repetido = (s.jogadores || []).some(
+      (j) => String(j.id) !== String(ignorarId) && !!j.goleiro === !!goleiro && chave(j.nome) === chave(nome)
+    );
+    if (repetido) throw new Error(`${String(nome).trim()} já está nesta pelada`);
+  }
+
   function adicionarJogador({ nome, estrelas, goleiro }) {
     return mutar((s) => {
+      exigirNomeLivre(s, nome, goleiro);
       s.seqJogador = (s.seqJogador || 0) + 1;
       const id = `lj-${s.seqJogador}`;
       s.jogadores.push({
@@ -151,6 +162,9 @@ const LocalJogo = (() => {
       s.jogadores = (s.jogadores || []).map((j) => {
         if (String(j.id) !== String(jogadorId)) return j;
         const next = { ...j, ...patch };
+        if (patch.nome !== undefined && patch.nome !== j.nome) {
+          exigirNomeLivre(s, next.nome, next.goleiro, j.id);
+        }
         if (next.goleiro) next.estrelas = 0;
         return next;
       });
@@ -160,7 +174,14 @@ const LocalJogo = (() => {
 
   function removerJogador(jogadorId) {
     return mutar((s) => {
-      s.jogadores = (s.jogadores || []).filter((j) => String(j.id) !== String(jogadorId));
+      const outro = (j) => String(j.id) !== String(jogadorId);
+      s.jogadores = (s.jogadores || []).filter(outro);
+      // Sai do time também: o servidor recusa time com jogador que não está na lista
+      s.times = (s.times || []).map((t) => ({
+        ...t,
+        jogadores: (t.jogadores || []).filter(outro),
+        goleiro: t.goleiro && outro(t.goleiro) ? t.goleiro : null,
+      }));
       return s;
     });
   }
@@ -237,6 +258,9 @@ const LocalJogo = (() => {
   function sortearTimesLocal() {
     const s = ler();
     if (!s) throw new Error("Nenhuma pelada local");
+    if (temRodadasOuPartida()) {
+      throw new Error("A pelada já tem partidas. Não dá para sortear de novo.");
+    }
     const qtd = Math.min(5, Math.max(2, Number(s.quantidadeTimes) || 2));
     const linha = (s.jogadores || []).filter((j) => !j.goleiro && j.apto !== false);
     const goleiros = (s.jogadores || []).filter((j) => j.goleiro && j.apto !== false);
@@ -848,6 +872,20 @@ const LocalJogo = (() => {
     );
   }
 
+  function temPartidaAberta() {
+    const partida = ler()?.partida;
+    return !!partida && partida.status !== "FINALIZADA";
+  }
+
+  /** Há resultado a perder: trocar os times ou o elenco agora estragaria a súmula. */
+  function temRodadasOuPartida() {
+    return temPartidaAberta() || !!(ler()?.rodadasFinalizadas || []).length;
+  }
+
+  function temTimesOuRodadas() {
+    return temRodadasOuPartida() || !!(ler()?.times || []).length;
+  }
+
   function premioDeNomes(itens, detalhe) {
     if (!itens || !itens.length) return null;
     const nomes = itens.map((i) => i.nome).filter(Boolean);
@@ -1162,5 +1200,8 @@ const LocalJogo = (() => {
     syncPausado,
     qtdPendentes,
     temJogoLocal,
+    temPartidaAberta,
+    temRodadasOuPartida,
+    temTimesOuRodadas,
   };
 })();
