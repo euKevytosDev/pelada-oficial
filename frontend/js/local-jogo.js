@@ -15,6 +15,9 @@ const LocalJogo = (() => {
   ];
   const LISTAS = ["jogadores", "times", "rodadasFinalizadas", "observacoes"];
 
+  /** O que o envio leva: cronômetro e partida aberta mudam sem criar revisão nova. */
+  const conteudoEnviado = (s) => JSON.stringify(LISTAS.map((k) => s[k] || []));
+
   const CORES = ["#1B5E20", "#0D47A1", "#B71C1C", "#E65100", "#4A148C", "#006064"];
 
   function snapshotVazio(extra = {}) {
@@ -37,6 +40,11 @@ const LocalJogo = (() => {
       lancesPendentes: [],
       finalizarPendente: false,
       syncPausadoAte: 0,
+      // Versão do que vai para a conta (ver gravar e confirmarEnvio)
+      revisao: 0,
+      revisaoBase: 0,
+      origem: null,
+      partidasCanceladas: [],
       atualizadoEm: Date.now(),
       ...extra,
     };
@@ -172,12 +180,20 @@ const LocalJogo = (() => {
   /**
    * Sem espaço, o último snapshot bom fica como está no celular e o novo vale na memória
    * (o jogo e o envio à conta continuam); cada gravação seguinte tenta de novo.
+   * `revisao` sobe quando muda algo que vai para a conta; `origem` identifica esta cópia do jogo.
    */
-  function gravar(dados) {
+  function gravar(dados, { manterRevisao = false } = {}) {
     const conta = Cofre.conta();
     if (!conta) throw new Error("Entre na conta para salvar a pelada neste celular");
     const chave = Cofre.chave(STORE_KEY, conta);
     protegerAtual(conta, chave);
+    dados.origem = dados.origem || novaChaveIdempotencia();
+    if (!manterRevisao) {
+      const anterior = interpretar(naoGravado?.chave === chave ? naoGravado.raw : Cofre.ler(STORE_KEY, conta));
+      const mesma = anterior?.origem === dados.origem;
+      const atual = Math.max(Number(dados.revisao) || 0, (mesma && Number(anterior.revisao)) || 0);
+      dados.revisao = atual > 0 && mesma && conteudoEnviado(anterior) === conteudoEnviado(dados) ? atual : atual + 1;
+    }
     dados.atualizadoEm = Date.now();
     dados.versao = 4;
     dados.modoOffline = true;
@@ -194,6 +210,45 @@ const LocalJogo = (() => {
       Cofre.remover(V3_KEY, conta);
       v3EmUso = null;
     }
+  }
+
+  /** Falso só quando a conta confirmou exatamente o que está aqui. */
+  function temMudancaParaEnviar() {
+    const s = ler();
+    return !!s && (!s.revisaoBase || s.revisao > s.revisaoBase);
+  }
+
+  /** O servidor ordena os envios desta pelada pela revisão (a versão antiga dele não devolvia). */
+  function contaUsaRevisao() {
+    return !!ler()?.revisaoBase;
+  }
+
+  /** Aqui não há nada por enviar e a conta já andou: vale a conta. */
+  function atrasadoPara(pelada) {
+    const s = ler();
+    if (!s?.revisaoBase || !pelada?.id || String(s.peladaId) !== String(pelada.id)) return false;
+    return pelada.revisao > s.revisaoBase && !temMudancaParaEnviar() && !temPartidaAberta();
+  }
+
+  /**
+   * A conta gravou `payload` como `revisaoConta`. O que mudou aqui durante o envio continua
+   * à frente dela. Resposta de um envio antigo, ou de outra cópia do jogo, não conta.
+   */
+  function confirmarEnvio(payload, revisaoConta) {
+    const s = ler();
+    if (!s || !revisaoConta || s.origem !== payload.origem || revisaoConta <= s.revisaoBase) return;
+    s.revisao = revisaoConta + Math.max(0, s.revisao - payload.revisao);
+    s.revisaoBase = revisaoConta;
+    gravar(s, { manterRevisao: true });
+  }
+
+  /** Conflito resolvido por este celular: parte da revisão atual e autoriza tirar as rodadas de lá. */
+  function assumirSobreConta(revisaoConta, idsDasRodadas) {
+    const s = ler();
+    s.revisaoBase = revisaoConta;
+    s.revisao = Math.max(s.revisao, revisaoConta) + 1;
+    s.partidasCanceladas = [...new Set([...(s.partidasCanceladas || []), ...idsDasRodadas.map(String)])];
+    gravar(s, { manterRevisao: true });
   }
 
   /** Há mudança que só existe na memória do app (fechar agora perderia). */
@@ -223,11 +278,13 @@ const LocalJogo = (() => {
     return ler();
   }
 
-  function iniciarPeladaLocal({ peladaId, nome, quantidadeTimes, jogadores }) {
+  function iniciarPeladaLocal({ peladaId, nome, quantidadeTimes, jogadores, revisao }) {
     const snap = snapshotVazio({
       peladaId: peladaId || null,
       nome: nome || "Minha pelada",
       quantidadeTimes: quantidadeTimes || 2,
+      revisao: revisao || 0,
+      revisaoBase: revisao || 0,
       status: "AGUARDANDO",
       jogadores: (jogadores || []).map((j, i) => ({
         id: j.id || `lj-${i + 1}`,
@@ -322,6 +379,7 @@ const LocalJogo = (() => {
         jogadores: (t.jogadores || []).filter(outro),
         goleiro: t.goleiro && outro(t.goleiro) ? t.goleiro : null,
       }));
+      renomearAutomaticos(s.times);
       return s;
     });
   }
@@ -391,8 +449,22 @@ const LocalJogo = (() => {
   function nomeAutomaticoTime(jogadoresDoTime) {
     const linha = (jogadoresDoTime || []).filter((j) => !j.goleiro);
     if (!linha.length) return null;
-    linha.sort((a, b) => (b.estrelas || 0) - (a.estrelas || 0) || a.nome.localeCompare(b.nome, "pt-BR"));
+    const chave = (j) => [semAcento(j.nome), String(j.nome)];
+    linha.sort((a, b) => {
+      const [x, y] = [chave(a), chave(b)];
+      return (b.estrelas || 0) - (a.estrelas || 0) || comparar(x[0], y[0]) || comparar(x[1], y[1]);
+    });
     return linha[0].nome;
+  }
+
+  // Sem localeCompare: ele muda com o aparelho, e o servidor (Time.java) precisa chegar ao mesmo nome
+  const comparar = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+  const semAcento = (nome) => String(nome).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+  function renomearAutomaticos(times) {
+    (times || []).forEach((t) => {
+      if (!t.nomeManual) t.nome = nomeAutomaticoTime(t.jogadores) || t.nome;
+    });
   }
 
   function sortearTimesLocal() {
@@ -467,12 +539,7 @@ const LocalJogo = (() => {
       times[i].goleiro = { id: gk.id, nome: gk.nome, golsSofridos: 0 };
     }
 
-    times.forEach((t) => {
-      if (!t.nomeManual) {
-        const auto = nomeAutomaticoTime(t.jogadores);
-        if (auto) t.nome = auto;
-      }
-    });
+    renomearAutomaticos(times);
 
     s.times = times;
     s.jogadores = [...porId.values()];
@@ -567,10 +634,8 @@ const LocalJogo = (() => {
       if (dest) {
         jog.timeId = dest.id;
         dest.jogadores = [...(dest.jogadores || []), { ...jog }];
-        if (!dest.nomeManual) {
-          dest.nome = nomeAutomaticoTime(dest.jogadores) || dest.nome;
-        }
       }
+      renomearAutomaticos(s.times);
       return s;
     });
   }
@@ -725,6 +790,8 @@ const LocalJogo = (() => {
       nome: pelada.nome || "Minha pelada",
       criadaEm: pelada.criadaEm,
       quantidadeTimes: pelada.quantidadeTimes || Math.max(2, times.length),
+      revisao: pelada.revisao || 0,
+      revisaoBase: pelada.revisao || 0,
       status: "EM_ANDAMENTO",
       jogadores: [...jogadores.values()],
       times,
@@ -746,7 +813,8 @@ const LocalJogo = (() => {
 
   /** Substitui o jogo desta conta neste celular pelo que está no servidor. */
   function hidratarTimesDoServidor(dados) {
-    gravar(montarDoServidor(dados));
+    // Igual à conta: nada novo para enviar
+    gravar(montarDoServidor(dados), { manterRevisao: true });
     return listarTimes();
   }
 
@@ -842,6 +910,8 @@ const LocalJogo = (() => {
       }
       // remove rodada finalizada e reverte pontos dos times (simplificado: recalcula do zero)
       s.rodadasFinalizadas = (s.rodadasFinalizadas || []).filter((p) => String(p.id) !== String(partidaId));
+      // Sem este aviso, a conta recusa um envio com menos rodadas do que ela tem
+      s.partidasCanceladas = [...(s.partidasCanceladas || []), String(partidaId)];
       recalcularTimesDasRodadas(s);
       return s;
     });
@@ -937,8 +1007,10 @@ const LocalJogo = (() => {
   }
 
   function montarPayloadSync({ encerrar = true } = {}) {
-    const s = ler();
+    let s = ler();
     if (!s) throw new Error("Nada para sincronizar");
+    // Jogo gravado por uma versão anterior do app: ganha a identificação agora
+    if (!s.origem) s = mutar((x) => x);
     // Partida aberta não entra: só vai para a conta depois de finalizada
     const partidas = [...(s.rodadasFinalizadas || [])];
     const semTimes = partidas.find((p) => p.timeA?.id == null || p.timeB?.id == null);
@@ -949,6 +1021,10 @@ const LocalJogo = (() => {
     }
     return {
       encerrar: !!encerrar,
+      revisao: Math.max(1, s.revisao),
+      revisaoBase: s.revisaoBase || 0,
+      origem: s.origem,
+      partidasCanceladas: [...(s.partidasCanceladas || [])],
       jogadores: (s.jogadores || []).map((j) => ({
         clientId: String(j.id),
         nome: j.nome,
@@ -1392,6 +1468,11 @@ const LocalJogo = (() => {
     qtdPendentes,
     temJogoLocal,
     temNaoGravado,
+    temMudancaParaEnviar,
+    contaUsaRevisao,
+    atrasadoPara,
+    confirmarEnvio,
+    assumirSobreConta,
     temPartidaAberta,
     temRodadasOuPartida,
     temTimesOuRodadas,

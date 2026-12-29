@@ -119,11 +119,25 @@ const Cofre = (() => {
     return localStorage.getItem(nome) === null && localStorage.getItem(base) !== null ? base : nome;
   }
 
+  const nomeQuarentena = (base, motivo, dono) =>
+    `${QUARENTENA}${dono || "sem_dono"}__${base}__${motivo}__${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
+  /** Cópia extra na quarentena, sem mexer no que está em uso. Devolve false se não coube. */
+  function guardarCopia(base, valor, motivo) {
+    const destino = nomeQuarentena(base, motivo, conta());
+    try {
+      escreverConfirmando(destino, valor);
+    } catch (_) {
+      localStorage.removeItem(destino);
+      return false;
+    }
+    avisar("quarentena", motivo);
+    return true;
+  }
+
   /** Guarda `ruim` como estava. Devolve false (e bloqueia a chave) se não houve espaço. */
   function quarentenar(base, { ruim, motivo, resto = null, dono = conta(), origem = ondeEsta(base, dono) }) {
-    const destino = `${QUARENTENA}${dono || "sem_dono"}__${base}__${motivo}__${Date.now()}-${Math.random()
-      .toString(36)
-      .slice(2, 7)}`;
+    const destino = nomeQuarentena(base, motivo, dono);
     const ok = transferir(origem, destino, ruim, resto);
     if (ok) bloqueadas.delete(origem);
     else bloqueadas.add(origem);
@@ -265,6 +279,7 @@ const Cofre = (() => {
     tentarChave,
     remover,
     quarentenar,
+    guardarCopia,
     listarQuarentena,
     descartarQuarentena,
     isolarLegados,
@@ -308,10 +323,21 @@ function forcarLogout(mensagem) {
 }
 
 /** Erro com o status HTTP: quem chama separa recusa definitiva (4xx) de rede/servidor fora. */
-function erroHttp(mensagem, status) {
+function erroHttp(mensagem, status, texto) {
   const err = new Error(mensagem);
   err.status = status;
+  try {
+    // Só os erros que a tela trata de forma própria têm código (ex.: REVISAO_CONFLITO)
+    err.codigo = JSON.parse(texto).codigo;
+  } catch (_) {
+    /* sem corpo em JSON */
+  }
   return err;
+}
+
+function novaChaveIdempotencia() {
+  if (typeof crypto !== "undefined" && crypto.randomUUID) return crypto.randomUUID();
+  return `${Date.now()}-${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`;
 }
 
 function pareceServidorAcordando(resposta, corpoTexto) {
@@ -463,7 +489,7 @@ async function api(caminho, opcoes = {}) {
         continue;
       }
       // 404 do proxy não é "pelada não existe"
-      throw erroHttp(mensagemDeErro(resposta, texto), acordando ? 503 : resposta.status);
+      throw erroHttp(mensagemDeErro(resposta, texto), acordando ? 503 : resposta.status, texto);
     }
 
     if (!texto) {
@@ -558,14 +584,20 @@ const PeladaAPI = {
       body: JSON.stringify({ nome, penaltis: penaltis || null }),
     }),
   encerrarAtivas: () => api(`/peladas/encerrar-ativas`, { method: "POST", body: "{}" }),
-  sincronizarCompleta: (peladaId, dados) =>
-    emFilaMutacaoSync(() =>
+  /**
+   * `aoSair`: a página está fechando e não dá para esperar a fila. O pedido sai na hora e quem
+   * decide a ordem é a revisão do snapshot, no servidor.
+   */
+  sincronizarCompleta: (peladaId, dados, { aoSair = false } = {}) => {
+    const enviar = () =>
       api(`/peladas/${peladaId}/sincronizar-completa`, {
         method: "POST",
         body: JSON.stringify(dados),
         retry: false,
-      })
-    ),
+        ...(aoSair ? { keepalive: true } : {}),
+      });
+    return aoSair ? enviar() : emFilaMutacaoSync(enviar);
+  },
   reabrir: (peladaId) => api(`/peladas/${peladaId}/reabrir`, { method: "POST", body: "{}" }),
   apagar: (peladaId) =>
     api(`/peladas/${peladaId}`, { method: "DELETE", retry: 2 }),

@@ -4,6 +4,7 @@ import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
@@ -16,15 +17,34 @@ import java.util.Date;
 @Component
 public class JwtService {
 
+    private static final String PREFIXO_DEV = "pelada-oficial-segredo-dev";
+    /** HS256 */
+    private static final int TAMANHO_MINIMO = 32;
+
     private final SecretKey key;
     private final long expiracaoMs;
 
     public JwtService(
-            @Value("${app.jwt.secret:pelada-oficial-segredo-dev-mude-em-producao-123456}") String secret,
-            @Value("${app.jwt.expiration-ms:604800000}") long expiracaoMs) {
-        // precisa ter tamanho suficiente para HS256
+            @Value("${app.jwt.secret:}") String secret,
+            @Value("${app.jwt.expiration-ms:604800000}") long expiracaoMs,
+            Environment ambiente) {
+        boolean local = ambiente.matchesProfiles("local & !postgres");
+        exigirSegredoSeguro(secret, local);
         this.key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
         this.expiracaoMs = expiracaoMs;
+    }
+
+    /** Derruba o boot: com um segredo que está no repositório público, qualquer um forja o login de qualquer conta. */
+    static void exigirSegredoSeguro(String secret, boolean local) {
+        if (secret == null || secret.isBlank()) {
+            throw new IllegalStateException("Defina APP_JWT_SECRET (mínimo de 32 caracteres) para iniciar o servidor.");
+        }
+        if (secret.trim().getBytes(StandardCharsets.UTF_8).length < TAMANHO_MINIMO) {
+            throw new IllegalStateException("APP_JWT_SECRET precisa ter pelo menos 32 caracteres.");
+        }
+        if (!local && secret.trim().startsWith(PREFIXO_DEV)) {
+            throw new IllegalStateException("APP_JWT_SECRET está com o valor de desenvolvimento, que é público. Gere um novo.");
+        }
     }
 
     public String gerarToken(Long usuarioId, String email) {

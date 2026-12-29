@@ -5,9 +5,11 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 /**
@@ -73,11 +75,17 @@ public class Time {
                 .sum();
     }
 
+    /** Mais estrelas; empate pelo primeiro nome em ordem alfabética. Mesma regra de nomeAutomaticoTime (local-jogo.js). */
     public Optional<Jogador> getJogadorMaisEstrelado() {
         return jogadores.stream()
                 .filter(j -> !Boolean.TRUE.equals(j.getGoleiro()))
-                .max(Comparator.comparingInt(Jogador::getEstrelas)
+                .min(Comparator.comparingInt(Jogador::getEstrelas).reversed()
+                        .thenComparing(j -> semAcento(j.getNome()))
                         .thenComparing(Jogador::getNome));
+    }
+
+    private static String semAcento(String nome) {
+        return Normalizer.normalize(nome, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
     }
 
     public Optional<Jogador> getGoleiroDoTime() {

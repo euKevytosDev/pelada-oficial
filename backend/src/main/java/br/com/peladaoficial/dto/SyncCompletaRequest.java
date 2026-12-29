@@ -20,6 +20,18 @@ public class SyncCompletaRequest {
     private List<PartidaSync> partidas;
     private List<ObservacaoSync> observacoes;
 
+    /*
+     * Versão do snapshot. Sem revisao (app antigo), valem só as regras de contagem.
+     */
+    /** Sobe a cada mudança feita na cópia do celular. */
+    private Long revisao;
+    /** Última revisão da conta que esta cópia recebeu ou teve confirmada. */
+    private Long revisaoBase;
+    /** Identifica a cópia (muda a cada importação da conta). */
+    private String origem;
+    /** clientId das rodadas canceladas de propósito: sem isto, mandar menos rodadas é recusado. */
+    private List<String> partidasCanceladas;
+
     @Getter
     @Setter
     public static class JogadorSync {

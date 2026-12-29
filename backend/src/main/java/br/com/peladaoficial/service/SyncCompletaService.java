@@ -49,24 +49,32 @@ public class SyncCompletaService {
         this.assinaturaService = assinaturaService;
     }
 
+    /** Folga para o contador nunca estourar por um valor inventado. */
+    private static final long REVISAO_MAXIMA = 1_000_000_000_000L;
+    private static final int TAMANHO_ORIGEM = 64;
+    private static final int TAMANHO_CLIENT_ID = 80;
+
     @Transactional
     public Map<String, Object> sincronizar(Long peladaId, SyncCompletaRequest request) {
-        // Trava até o commit: reenvio ou exclusão simultânea espera, em vez de misturar os dados
-        Pelada pelada = peladaRepository.travarPorIdEUsuario(peladaId, authSupport.usuarioAtual())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pelada não encontrada"));
-        // Permite reenviar snapshot mesmo se o cliente já marcou ENCERRADA
-        // (encerrar rápido no app para sumir de "Continuar", sync completo depois).
         if (request == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Snapshot da pelada é obrigatório");
         }
+        Usuario usuario = authSupport.usuarioAtual();
+        // Antes da trava da pelada: pode gravar a conta, e criar() trava conta e depois pelada
+        String avisoPro = avisoDeCartaoSemPro(usuario, request);
 
-        int partidasAtuais = (int) partidaRepository.countByPeladaId(peladaId);
+        // Trava até o commit: reenvio ou exclusão simultânea espera, em vez de misturar os dados
+        Pelada pelada = travar(peladaId, usuario);
+
+        List<Partida> partidasSalvas = partidaRepository.findByPeladaIdOrderByNumeroRodadaDesc(peladaId);
+        int partidasAtuais = partidasSalvas.size();
         int timesAtuais = (int) timeRepository.countByPeladaId(peladaId);
         int jogadoresAtuais = (int) jogadorRepository.countByPeladaId(peladaId);
         int novasPartidas = lista(request.getPartidas()).size();
         int novosTimes = lista(request.getTimes()).size();
         int novosJogadores = lista(request.getJogadores()).size();
         boolean encerrar = Boolean.TRUE.equals(request.getEncerrar());
+        // Sync atrasado do celular NÃO pode reabrir após Finalizar.
         boolean jaEncerrada = pelada.getStatus() == StatusPelada.ENCERRADA;
 
         // Não encerra pelada vazia: a súmula ainda está só no celular.
@@ -75,24 +83,39 @@ public class SyncCompletaService {
                     "A súmula ainda não chegou ao servidor. Abra a pelada no celular que jogou e finalize de novo.");
         }
 
-        // Sync mais pobre que o já salvo NÃO pode apagar súmula/partidas.
-        boolean maisPobre = SyncSnapshotGuard.maisPobreQueSalvo(
-                partidasAtuais, timesAtuais, jogadoresAtuais,
-                novasPartidas, novosTimes, novosJogadores);
+        Long revisao = request.getRevisao();
+        if (revisao != null && (revisao < 1 || revisao > REVISAO_MAXIMA)) {
+            throw erro("Revisão inválida");
+        }
+        String origem = cortarOuNull(request.getOrigem(), TAMANHO_ORIGEM);
+        long atual = pelada.getRevisao();
 
-        if (maisPobre) {
-            if (encerrar && !jaEncerrada) {
-                pelada.setStatus(StatusPelada.ENCERRADA);
-                pelada.setEncerradaEm(LocalDateTime.now());
-                peladaRepository.flush();
+        SyncSnapshotGuard.Revisao situacao = SyncSnapshotGuard.avaliarRevisao(
+                atual, pelada.getRevisaoOrigem(), revisao, request.getRevisaoBase(), origem);
+        if (situacao == SyncSnapshotGuard.Revisao.CONFLITO
+                // Finalizar com um envio atrasado fecharia a pelada sem o que veio depois
+                || (situacao == SyncSnapshotGuard.Revisao.ATRASADA && encerrar)) {
+            throw new ConflitoRevisaoException("Esta pelada foi alterada em outro aparelho.", atual);
+        }
+        if (situacao != SyncSnapshotGuard.Revisao.NOVA) {
+            return semGravar(pelada, encerrar, avisoPro);
+        }
+
+        if (revisao == null) {
+            if (SyncSnapshotGuard.maisPobreQueSalvo(
+                    partidasAtuais, timesAtuais, jogadoresAtuais, novasPartidas, novosTimes, novosJogadores)
+                    || SyncSnapshotGuard.empateSemRevisao(atual, revisao, partidasAtuais, novasPartidas)) {
+                return semGravar(pelada, encerrar, avisoPro);
             }
-            return encerrar ? resumoService.montar(peladaId) : respostaRapida(pelada);
+        } else if (SyncSnapshotGuard.faltamDados(
+                partidasAtuais, contarCanceladas(partidasSalvas, request), timesAtuais, jogadoresAtuais,
+                novasPartidas, novosTimes, novosJogadores)) {
+            throw new ConflitoRevisaoException("A sua conta tem rodadas que não estão neste celular.", atual);
         }
 
         limparSnapshotAnterior(peladaId);
         // DELETE em lote limpa o persistence context — recarrega a pelada pra status gravar de verdade
-        pelada = peladaRepository.findByIdAndUsuario(peladaId, authSupport.usuarioAtual())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pelada não encontrada"));
+        pelada = travar(peladaId, usuario);
 
         Map<String, Jogador> jogadores = criarJogadores(pelada, request.getJogadores());
         Map<String, Time> times = criarTimes(pelada, request.getTimes(), jogadores);
@@ -101,27 +124,93 @@ public class SyncCompletaService {
 
         jogadorRepository.flush();
 
-        if (encerrar) {
+        if (revisao != null) {
+            pelada.setRevisao(Math.max(atual + 1, revisao));
+            pelada.setRevisaoOrigem(origem);
+        } else if (atual > 0) {
+            // Quem controla revisão precisa perceber que um app antigo gravou por cima
+            pelada.setRevisao(atual + 1);
+            pelada.setRevisaoOrigem(null);
+        }
+
+        if (encerrar || jaEncerrada) {
             pelada.setStatus(StatusPelada.ENCERRADA);
             if (pelada.getEncerradaEm() == null) {
                 pelada.setEncerradaEm(LocalDateTime.now());
             }
         } else {
-            if (jaEncerrada) {
-                // Sync atrasado do celular NÃO pode reabrir após Finalizar.
-                pelada.setStatus(StatusPelada.ENCERRADA);
-            } else if (!times.isEmpty() || !lista(request.getPartidas()).isEmpty()) {
-                pelada.setStatus(StatusPelada.EM_ANDAMENTO);
-                pelada.setEncerradaEm(null);
-            } else {
-                pelada.setStatus(StatusPelada.AGUARDANDO);
-                pelada.setEncerradaEm(null);
-            }
+            boolean comecou = !times.isEmpty() || novasPartidas > 0;
+            pelada.setStatus(comecou ? StatusPelada.EM_ANDAMENTO : StatusPelada.AGUARDANDO);
+            pelada.setEncerradaEm(null);
         }
 
         peladaRepository.saveAndFlush(pelada);
-        // Salvar times / sync durante o jogo: não monta súmula completa (era o maior custo)
-        return encerrar ? resumoService.montar(peladaId) : respostaRapida(pelada);
+        return responder(pelada, encerrar, avisoPro);
+    }
+
+    private Pelada travar(Long peladaId, Usuario usuario) {
+        return peladaRepository.travarPorIdEUsuario(peladaId, usuario)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Pelada não encontrada"));
+    }
+
+    /** Fica o que a conta já tem; Finalizar ainda fecha a pelada. */
+    private Map<String, Object> semGravar(Pelada pelada, boolean encerrar, String avisoPro) {
+        if (encerrar && pelada.getStatus() != StatusPelada.ENCERRADA) {
+            pelada.setStatus(StatusPelada.ENCERRADA);
+            pelada.setEncerradaEm(LocalDateTime.now());
+            peladaRepository.flush();
+        }
+        return responder(pelada, encerrar, avisoPro);
+    }
+
+    /** Salvar times / sync durante o jogo: não monta súmula completa (era o maior custo). */
+    private Map<String, Object> responder(Pelada pelada, boolean encerrar, String avisoPro) {
+        Map<String, Object> out = encerrar
+                ? new LinkedHashMap<>(resumoService.montar(pelada.getId()))
+                : respostaRapida(pelada);
+        out.put("revisao", pelada.getRevisao());
+        if (avisoPro != null) out.put("avisoPro", avisoPro);
+        return out;
+    }
+
+    /**
+     * Rodadas gravadas que o celular cancelou de propósito. Reconhece pelo clientId ou, em quem
+     * importou da conta, pelo id. Rodada gravada antes de existir clientId aceita qualquer aviso sobrando.
+     */
+    private int contarCanceladas(List<Partida> salvas, SyncCompletaRequest request) {
+        Set<String> enviadas = new HashSet<>();
+        for (SyncCompletaRequest.PartidaSync p : lista(request.getPartidas())) enviadas.add(p.getClientId());
+        Set<String> avisos = new HashSet<>(lista(request.getPartidasCanceladas()));
+        avisos.removeAll(enviadas);
+
+        int reconhecidas = 0;
+        int semClientId = 0;
+        for (Partida salva : salvas) {
+            boolean avisada = avisos.remove(String.valueOf(salva.getId()));
+            if (salva.getClientId() != null) avisada |= avisos.remove(salva.getClientId());
+            if (avisada) reconhecidas++;
+            else if (salva.getClientId() == null) semClientId++;
+        }
+        return reconhecidas + Math.min(semClientId, avisos.size());
+    }
+
+    /**
+     * O bloqueio do cartão é na tela. Aqui o lance já aconteceu (ex.: o teste acabou no meio do jogo):
+     * recusar perderia a súmula inteira, então grava e só avisa.
+     */
+    private String avisoDeCartaoSemPro(Usuario usuario, SyncCompletaRequest request) {
+        boolean temCartao = lista(request.getPartidas()).stream()
+                .flatMap(p -> lista(p.getEventos()).stream())
+                .anyMatch(e -> e.getTipo() == TipoEvento.CARTAO_AMARELO || e.getTipo() == TipoEvento.CARTAO_VERMELHO);
+        if (!temCartao) return null;
+        assinaturaService.garantirTrialEMap(usuario);
+        return assinaturaService.proAtivo(usuario) ? null : "Cartões fazem parte do Rei da Pelada Pro";
+    }
+
+    private static String cortarOuNull(String valor, int tamanho) {
+        if (valor == null || valor.isBlank()) return null;
+        String limpo = valor.trim();
+        return limpo.length() > tamanho ? limpo.substring(0, tamanho) : limpo;
     }
 
     private Map<String, Object> respostaRapida(Pelada pelada) {
@@ -182,6 +271,7 @@ public class SyncCompletaService {
             String nome = obrigatorio(item.getNome(), "nome do time");
             Time time = new Time(nome, valorOuPadrao(item.getCor(), "#1B5E20"), pelada);
             time.setNomeManual(Boolean.TRUE.equals(item.getNomeManual()));
+            // Nome automático também vem do celular: recalcular aqui mostraria outro nome na conta
             // Não copia pontos/gols do payload: criarPartidas→finalizar() já calcula.
             // Copiar + finalizar duplicava classificação na súmula do servidor.
             loteTimes.add(time);
@@ -203,9 +293,6 @@ public class SyncCompletaService {
                 jogador.setTime(time);
                 time.getJogadores().add(jogador);
                 paraAtualizar.add(jogador);
-            }
-            if (!Boolean.TRUE.equals(time.getNomeManual())) {
-                time.atualizarNomeAutomaticoSePreciso();
             }
         }
         if (!paraAtualizar.isEmpty()) {
@@ -234,6 +321,7 @@ public class SyncCompletaService {
 
             Partida partida = new Partida();
             partida.setPelada(pelada);
+            partida.setClientId(cortarOuNull(item.getClientId(), TAMANHO_CLIENT_ID));
             partida.setTimeA(timeA);
             partida.setTimeB(timeB);
             partida.setNumeroRodada(item.getNumeroRodada() != null ? item.getNumeroRodada() : i + 1);
@@ -259,13 +347,6 @@ public class SyncCompletaService {
                                  Map<String, Jogador> jogadores) {
         if (item.getTipo() == null) {
             throw erro("Tipo do evento é obrigatório");
-        }
-        if (item.getTipo() == TipoEvento.CARTAO_AMARELO || item.getTipo() == TipoEvento.CARTAO_VERMELHO) {
-            Usuario usuario = authSupport.usuarioAtual();
-            assinaturaService.garantirTrialEMap(usuario);
-            if (!assinaturaService.proAtivo(usuario)) {
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cartões fazem parte do Rei da Pelada Pro");
-            }
         }
         Time time = buscar(times, item.getTimeClientId(), "time do evento");
         if (!time.getId().equals(partida.getTimeA().getId()) && !time.getId().equals(partida.getTimeB().getId())) {

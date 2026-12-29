@@ -125,7 +125,7 @@ public class PeladaService {
      * só rascunho vazio fecha, para não virar fantasma em "Continuar pelada".
      */
     private void liberarContaParaNovaPelada(Usuario dono) {
-        List<Pelada> ativas = listarAtivas(dono);
+        List<Pelada> ativas = travarAtivas(dono);
         for (Pelada ativa : ativas) {
             if (!semSumulaNoServidor(ativa)) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
@@ -138,6 +138,8 @@ public class PeladaService {
             rascunho.setStatus(StatusPelada.ENCERRADA);
             rascunho.setEncerradaEm(agora);
         }
+        // O INSERT da nova sai antes dos UPDATEs: sem isto as duas ficariam ativas no índice único
+        peladaRepository.flush();
     }
 
     /** Encerra as peladas abertas da conta que já têm súmula no servidor. */
@@ -146,7 +148,7 @@ public class PeladaService {
         int encerradas = 0;
         int ignoradas = 0;
         LocalDateTime agora = LocalDateTime.now();
-        for (Pelada ativa : listarAtivas(authSupport.usuarioAtual())) {
+        for (Pelada ativa : travarAtivas(authSupport.usuarioAtual())) {
             if (semSumulaNoServidor(ativa)) {
                 ignoradas++;
                 continue;
@@ -158,9 +160,8 @@ public class PeladaService {
         return new EncerramentoAtivas(encerradas, ignoradas);
     }
 
-    private List<Pelada> listarAtivas(Usuario dono) {
-        return peladaRepository.findByUsuarioAndStatusInOrderByCriadaEmDesc(
-                dono, List.of(StatusPelada.AGUARDANDO, StatusPelada.EM_ANDAMENTO));
+    private List<Pelada> travarAtivas(Usuario dono) {
+        return peladaRepository.travarAbertas(dono, StatusPelada.ENCERRADA);
     }
 
     /** Mesmo critério do sync: sem times e sem partidas gravados, o jogo ainda está só no celular. */
@@ -736,7 +737,7 @@ public class PeladaService {
     /** Repetir em pelada já encerrada não muda nada (preserva a janela de 24h para reabrir). */
     @Transactional
     public Pelada encerrar(Long peladaId) {
-        Pelada pelada = buscar(peladaId);
+        Pelada pelada = travar(peladaId);
         if (pelada.getStatus() == StatusPelada.ENCERRADA) return pelada;
         if (semSumulaNoServidor(pelada)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
@@ -753,7 +754,9 @@ public class PeladaService {
      */
     @Transactional
     public Pelada reabrir(Long peladaId) {
-        Pelada pelada = buscar(peladaId);
+        // Mesma trava de criar(): reabrir e criar juntos não deixam duas ativas
+        travarUsuario(authSupport.usuarioAtual().getId());
+        Pelada pelada = travar(peladaId);
         if (pelada.getStatus() != StatusPelada.ENCERRADA) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Esta pelada já está aberta");
         }

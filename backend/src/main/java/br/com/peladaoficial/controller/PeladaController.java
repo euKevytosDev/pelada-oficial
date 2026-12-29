@@ -301,6 +301,7 @@ public class PeladaController {
         map.put("nome", pelada.getNome());
         map.put("status", pelada.getStatus().name());
         map.put("quantidadeTimes", pelada.getQuantidadeTimes());
+        map.put("revisao", pelada.getRevisao());
         map.put("criadaEm", pelada.getCriadaEm());
         map.put("encerradaEm", pelada.getEncerradaEm());
         return map;

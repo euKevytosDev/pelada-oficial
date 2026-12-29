@@ -154,6 +154,7 @@ public class ResumoService {
         peladaMap.put("criadaEm", pelada.getCriadaEm() != null ? pelada.getCriadaEm().toString() : null);
         peladaMap.put("encerradaEm", pelada.getEncerradaEm() != null ? pelada.getEncerradaEm().toString() : null);
         peladaMap.put("quantidadeTimes", pelada.getQuantidadeTimes());
+        peladaMap.put("revisao", pelada.getRevisao());
         body.put("pelada", peladaMap);
         body.put("classificacao", classificacao);
         body.put("times", timesDetalhe);

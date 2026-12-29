@@ -34,6 +34,11 @@ public interface PeladaRepository extends JpaRepository<Pelada, Long> {
     List<Pelada> findByUsuarioAndStatusInOrderByCriadaEmDesc(
             Usuario usuario, List<StatusPelada> status);
 
+    /** As abertas da conta, travadas: um envio no ar termina antes de decidirem se são rascunho vazio. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Pelada p where p.usuario = :usuario and p.status <> :encerrada order by p.id")
+    List<Pelada> travarAbertas(@Param("usuario") Usuario usuario, @Param("encerrada") StatusPelada encerrada);
+
     Optional<Pelada> findByUsuarioAndChaveIdempotencia(Usuario usuario, String chaveIdempotencia);
 
     Optional<Pelada> findByIdAndUsuario(Long id, Usuario usuario);

@@ -2340,6 +2340,56 @@ td.num, th.num {
   background: #e8f6ee;
 }
 
+/*
+ * Celular estreito: nome do time em cima e os nove números embaixo, sem rolagem lateral.
+ * O PDF é gerado nesta mesma largura de tela e continua com a tabela inteira.
+ */
+@media screen and (max-width: 430px) {
+  .tabela-bra:not(.pdf-export *) {
+    display: block;
+    min-width: 0;
+  }
+
+  .tabela-bra:not(.pdf-export *) :is(thead, tbody) {
+    display: block;
+  }
+
+  .tabela-bra:not(.pdf-export *) tr {
+    display: grid;
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+  }
+
+  .tabela-bra:not(.pdf-export *) th:is(.pos, .time) {
+    display: none;
+  }
+
+  .tabela-bra:not(.pdf-export *) th {
+    padding: 8px 0;
+  }
+
+  .tabela-bra:not(.pdf-export *) td {
+    padding: 2px 0 9px;
+    font-size: 0.82rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tabela-bra:not(.pdf-export *) td:is(.pos, .time) {
+    padding: 9px 0 2px;
+    border-bottom: 0;
+  }
+
+  .tabela-bra:not(.pdf-export *) td.pos {
+    font-weight: 800;
+  }
+
+  .tabela-bra:not(.pdf-export *) td.time {
+    grid-column: 2 / -1;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
 .cor-dot {
   display: inline-block;
   width: 8px;

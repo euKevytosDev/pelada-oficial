@@ -28,6 +28,10 @@ public class Partida {
     @Column(nullable = false)
     private Integer numeroRodada;
 
+    /** Id da rodada no celular que enviou; reconhece a rodada quando ela é cancelada lá. */
+    @Column(name = "client_id", length = 80)
+    private String clientId;
+
     @ManyToOne(optional = false, fetch = FetchType.LAZY)
     @JoinColumn(name = "pelada_id")
     private Pelada pelada;

@@ -82,6 +82,7 @@ public class RetomarService {
         map.put("id", p.getId());
         map.put("nome", p.getNome());
         map.put("quantidadeTimes", p.getQuantidadeTimes());
+        map.put("revisao", p.getRevisao());
         map.put("status", p.getStatus().name());
         map.put("criadaEm", p.getCriadaEm());
         map.put("encerradaEm", p.getEncerradaEm());

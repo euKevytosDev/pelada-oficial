@@ -4,6 +4,8 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.ColumnDefault;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -13,6 +15,8 @@ import java.util.List;
  * Uma sessão de pelada (do cadastro até "Encerrar pelada").
  */
 @Entity
+// Só as colunas alteradas: quem muda o status sem a trava não regrava uma revisão antiga
+@DynamicUpdate
 @Table(name = "peladas", indexes = @Index(
         name = "uk_peladas_usuario_chave_idempotencia",
         columnList = "usuario_id, chave_idempotencia",
@@ -51,13 +55,22 @@ public class Pelada {
     private String penaltisJson;
 
     /** Dono da pelada (conta logada). */
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "usuario_id")
+    @ManyToOne(optional = false, fetch = FetchType.LAZY)
+    @JoinColumn(name = "usuario_id", nullable = false)
     private Usuario usuario;
 
     /** Idempotency-Key do POST que criou a pelada: repetir a chave devolve esta mesma pelada. */
     @Column(name = "chave_idempotencia", length = 80)
     private String chaveIdempotencia;
+
+    /** Sobe a cada snapshot gravado. 0 = só recebeu envios de versões do app sem revisão. */
+    @Column(nullable = false)
+    @ColumnDefault("0")
+    private long revisao;
+
+    /** Cópia do jogo (celular + importação) que gravou a revisão atual. */
+    @Column(name = "revisao_origem", length = 64)
+    private String revisaoOrigem;
 
     @OneToMany(mappedBy = "pelada", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Jogador> jogadores = new ArrayList<>();
