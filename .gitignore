@@ -40,3 +40,6 @@ android/captures/
 
 # Logs
 logs/
+
+# Mapa de ofuscacao do R8 (guardar junto do AAB, nao publicar)
+*-mapping.txt
