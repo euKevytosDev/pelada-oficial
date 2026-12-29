@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Aplica Play Billing no container pelada-api (Oracle VM).
 # Pré-requisito: /home/ubuntu/pelada/play.env com OAuth OU secrets/play-service-account.json
+# e /home/ubuntu/pelada/jwt.env com APP_JWT_SECRET (segredo do login; nunca vai para o git).
 # Também usa neon.env (NEON_*) ou spring.env (SPRING_DATASOURCE_*).
 # Uso (na VM): bash ~/pelada/aplicar-play-billing-oracle.sh
 set -euo pipefail
@@ -11,6 +12,7 @@ PLAY_ENV="$ROOT/play.env"
 MP_ENV="$ROOT/mp.env"
 NEON_ENV="$ROOT/neon.env"
 SPRING_ENV="$ROOT/spring.env"
+JWT_ENV="$ROOT/jwt.env"
 JAR="$ROOT/app.jar"
 NAME=pelada-api
 IMAGE=eclipse-temurin:17-jre-alpine
@@ -23,6 +25,13 @@ if [[ ! -f "$PLAY_ENV" ]]; then
   echo "Falta $PLAY_ENV"
   exit 1
 fi
+
+# Sem ele a API sobe com o segredo padrão, que está no repositório público
+if ! grep -qE '^APP_JWT_SECRET=.{32,}' "$JWT_ENV" 2>/dev/null; then
+  echo "Falta APP_JWT_SECRET (mín. 32 caracteres) em $JWT_ENV"
+  exit 1
+fi
+chmod 600 "$JWT_ENV"
 
 if grep -q '^APP_PLAY_CREDENTIALS_PATH=' "$PLAY_ENV"; then
   if [[ ! -f "$JSON" ]]; then
@@ -68,7 +77,7 @@ if [[ ! -f "$SPRING_ENV" ]]; then
   exit 1
 fi
 
-ENV_ARGS=(--env-file "$SPRING_ENV" --env-file "$PLAY_ENV")
+ENV_ARGS=(--env-file "$SPRING_ENV" --env-file "$PLAY_ENV" --env-file "$JWT_ENV")
 [[ -f "$MP_ENV" ]] && ENV_ARGS+=(--env-file "$MP_ENV")
 
 VOLUME_ARGS=(-v "$JAR:/app.jar:ro")
