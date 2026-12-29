@@ -69,6 +69,7 @@ function elemento(id = "") {
 /** Contexto de navegador mínimo. `fetch` padrão: sem rede. */
 function novoContexto({ storage = memoria(), usuario = { id: 1, nome: "Ana" } } = {}) {
   const elementos = new Map();
+  const porSeletor = new Map();
   const ouvintes = {};
   const doc = {
     visibilityState: "visible",
@@ -80,7 +81,7 @@ function novoContexto({ storage = memoria(), usuario = { id: 1, nome: "Ana" } } 
     querySelector: (sel) =>
       sel === ".tela.ativa"
         ? [...elementos.values()].find((e) => e.id.startsWith("tela-") && e.classList.contains("ativa")) || null
-        : elemento(),
+        : porSeletor.get(sel) || porSeletor.set(sel, elemento()).get(sel),
     querySelectorAll: (sel) => (sel === ".tela" ? [...elementos.values()].filter((e) => e.id.startsWith("tela-")) : []),
     addEventListener() {},
   };
@@ -99,6 +100,7 @@ function novoContexto({ storage = memoria(), usuario = { id: 1, nome: "Ana" } } 
     clearTimeout() {},
     setInterval: () => 0,
     clearInterval() {},
+    AbortController,
     fetch: async () => {
       throw new TypeError("Failed to fetch");
     },
@@ -138,7 +140,7 @@ function carregarJogo(opcoes) {
 /** App inteiro. O boot roda sem sessão; o teste entra depois, pelo caminho do login. */
 function carregarApp({ storage, usuario = { id: 1, nome: "Ana" } } = {}) {
   const c = novoContexto({ storage, usuario: null });
-  rodar(c, "var ConfigApp = { init() {}, lerPrefs: () => ({}) }; var renderResumoOficial = () => {};");
+  rodar(c, "var ConfigApp = { init() {}, lerPrefs: () => ({}) }; var renderResumoOficial = () => {}; var tabelaBrasileirao = () => '';");
   ["api.js", "local-jogo.js", "app.js"].forEach((nome) => rodar(c, js(nome)));
   rodar(c, "var toasts = []; toast = (m) => toasts.push(m);");
   if (usuario) entrar(c, usuario);

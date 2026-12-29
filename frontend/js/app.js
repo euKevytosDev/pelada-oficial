@@ -48,6 +48,7 @@ function mostrarTela(id) {
     atualizarAvisoArmazenamento();
   }
   atualizarBloqueiosDeJogo();
+  atualizarFaixaEnvio();
   if (id !== "tela-classificacao" || !estado.vendoTabelaAoVivo) {
     document.getElementById("tela-classificacao")?.classList.remove("classificacao-ao-vivo");
     if (id !== "tela-classificacao") estado.vendoTabelaAoVivo = false;
@@ -87,7 +88,7 @@ const AVISO_COTA =
 let ultimoAvisoCota = 0;
 
 /** Chamado pelo Cofre (api.js) quando algo não coube ou foi para a quarentena. */
-function aoProblemaDeArmazenamento(tipo) {
+function aoProblemaDeArmazenamento(tipo, motivo) {
   // Depois da gravação em curso, para a tela mostrar o estado final
   setTimeout(atualizarAvisoArmazenamento, 0);
   if (tipo === "cota") {
@@ -97,6 +98,8 @@ function aoProblemaDeArmazenamento(tipo) {
     setTimeout(() => toast(AVISO_COTA), 2700);
     return;
   }
+  // A fila já explica este caso com o nome da pelada
+  if (motivo === SUMULA_SEM_PELADA) return;
   setTimeout(() => toast("Dados danificados neste celular: guardamos uma cópia. Veja na tela inicial."), 2700);
 }
 
@@ -111,17 +114,26 @@ const NOME_DO_DADO = {
 function atualizarAvisoArmazenamento() {
   const box = document.getElementById("box-armazenamento");
   if (!box) return;
-  const guardados = Cofre.listarQuarentena();
+  const todos = Cofre.listarQuarentena();
+  const guardados = todos.filter((q) => q.motivo !== SUMULA_SEM_PELADA);
+  const semPelada = sumulasSemPelada();
   const semEspaco = LocalJogo.temNaoGravado();
-  box.classList.toggle("oculto", !guardados.length && !semEspaco);
+  box.classList.toggle("oculto", !todos.length && !semEspaco);
   const partes = [];
   if (semEspaco) partes.push(AVISO_COTA);
+  if (semPelada.length) {
+    const nomes = semPelada.map(({ item }) => `"${item.nome || "Minha pelada"}"`).join(", ");
+    partes.push(
+      `Súmula de ${nomes}: a pelada não existe mais na sua conta. A súmula está guardada neste celular e você pode recriar a pelada com ela.`
+    );
+  }
   if (guardados.length) {
     const nomes = [...new Set(guardados.map((q) => NOME_DO_DADO[q.base] || "dado do app"))].join(", ");
     partes.push(`Não deu para usar: ${nomes}. Guardamos uma cópia neste celular e nada foi apagado.`);
   }
   document.getElementById("txt-armazenamento").textContent = partes.join(" ");
-  document.getElementById("acoes-quarentena")?.classList.toggle("oculto", !guardados.length);
+  document.getElementById("acoes-quarentena")?.classList.toggle("oculto", !todos.length);
+  document.getElementById("btn-recriar-sumula")?.classList.toggle("oculto", !semPelada.length);
 }
 
 let loadingCount = 0;
@@ -185,12 +197,14 @@ function jogoLocalEhDoItem(item, local = LocalJogo.obter()) {
 
 /**
  * Jogo deste celular ainda em aberto. O finalizado continua guardado até a conta confirmar
- * a súmula, mas não conta como aberto. Só a fila decide: ela é a prova de que a súmula existe.
+ * a súmula, mas não conta como aberto. A prova de que a súmula existe é a fila (ou a cópia
+ * guardada quando a conta respondeu que a pelada não existe mais).
  */
 function jogoLocalAberto() {
   if (!LocalJogo.temJogoLocal()) return null;
   const local = LocalJogo.obter();
-  if (lerFilaSyncEncerrar().some((item) => jogoLocalEhDoItem(item, local))) return null;
+  const finalizados = [...lerFilaSyncEncerrar(), ...sumulasSemPelada().map((q) => q.item)];
+  if (finalizados.some((item) => jogoLocalEhDoItem(item, local))) return null;
   return local;
 }
 
@@ -702,12 +716,18 @@ function tirarDaFilaEncerrar(item, conta) {
   return true;
 }
 
-/** Manda o item para o fim: uma súmula travada não segura as outras. */
+/** Manda o item para o fim: uma súmula travada não segura as outras. Devolve false se não coube. */
 function adiarNaFilaEncerrar(item, conta) {
   const fila = lerFilaSyncEncerrar(conta);
   const atual = fila.find((x) => mesmoItemDaFila(x, item));
-  if (!atual) return;
-  salvarFilaSyncEncerrar([...fila.filter((x) => x !== atual), atual], conta);
+  if (!atual) return true;
+  try {
+    salvarFilaSyncEncerrar([...fila.filter((x) => x !== atual), atual], conta);
+    return true;
+  } catch (err) {
+    console.error("[sync] Sem espaço para reordenar a fila", err);
+    return false;
+  }
 }
 
 function atualizarNaFilaEncerrar(item, mudancas, conta) {
@@ -717,12 +737,22 @@ function atualizarNaFilaEncerrar(item, mudancas, conta) {
   );
 }
 
+/** Motivo da quarentena quando a conta respondeu 404: dá para recriar a pelada com a súmula. */
+const SUMULA_SEM_PELADA = "sem-pelada";
+
+/** Súmulas guardadas cuja pelada não existe mais na conta: [{ nome, item }]. */
+function sumulasSemPelada() {
+  return Cofre.listarQuarentena()
+    .filter((q) => q.motivo === SUMULA_SEM_PELADA)
+    .map((q) => ({ nome: q.nome, item: JSON.parse(q.conteudo)[0] }));
+}
+
 /** Item que o servidor nunca aceitaria: sai da fila, mas fica guardado. */
-function quarentenarItemDaFila(item, conta) {
+function quarentenarItemDaFila(item, conta, motivo = "sumula-incompleta") {
   const resto = lerFilaSyncEncerrar(conta).filter((atual) => !mesmoItemDaFila(atual, item));
   return Cofre.quarentenar(SYNC_ENCERRAR_KEY, {
     ruim: JSON.stringify([item]),
-    motivo: "sumula-incompleta",
+    motivo,
     resto: resto.length ? JSON.stringify(resto) : null,
     dono: conta,
   });
@@ -814,27 +844,66 @@ const SYNC_JOGO_PENDENTE_KEY = "pelada_sync_jogo_pendente";
 /** IDs de peladas cujo snapshot (times/rodadas) o servidor já confirmou. */
 const SNAPSHOT_CONFIRMADO_KEY = "pelada_snapshot_confirmado_ids";
 
+/** Vale desde a mudança até a conta confirmar, mesmo se o app fechar no meio. */
 function marcarSyncJogoPendente(peladaId, err, conta = Cofre.conta()) {
   if (!conta) return;
   Cofre.tentar(
     SYNC_JOGO_PENDENTE_KEY,
-    JSON.stringify({ peladaId, erro: String(err?.message || err || ""), em: Date.now() }),
+    JSON.stringify({
+      peladaId,
+      // Só a recusa da conta tem explicação útil; o resto é rede
+      recusa: err?.status >= 400 && err.status < 500 ? err.message : "",
+      id: novaChaveIdempotencia(),
+    }),
     conta
   );
+  atualizarFaixaEnvio();
 }
 
-function limparSyncJogoPendente(peladaId) {
+function lerSyncJogoPendente() {
   try {
-    const atual = JSON.parse(Cofre.ler(SYNC_JOGO_PENDENTE_KEY) || "null");
-    if (atual && String(atual.peladaId) !== String(peladaId)) return;
+    return JSON.parse(Cofre.ler(SYNC_JOGO_PENDENTE_KEY) || "null");
   } catch (_) {
-    /* marca ilegível: a pelada acabou de ser confirmada, pode recomeçar */
+    return null;
   }
+}
+
+/** `marcaEnviada`: a marca de quando o envio começou; se mudou, há mudança mais nova por enviar. */
+function limparSyncJogoPendente(peladaId, marcaEnviada) {
+  const atual = lerSyncJogoPendente();
+  if (atual && String(atual.peladaId) !== String(peladaId)) return;
+  if (atual && marcaEnviada && atual.id !== marcaEnviada.id) return;
   Cofre.remover(SYNC_JOGO_PENDENTE_KEY);
+  atualizarFaixaEnvio();
 }
 
 function temSyncJogoPendente() {
   return !!Cofre.ler(SYNC_JOGO_PENDENTE_KEY);
+}
+
+const TELAS_COM_FAIXA = ["tela-inicio", "tela-times", "tela-partida", "tela-classificacao"];
+
+/** Faixa fixa enquanto o jogo aberto tem mudança que a conta ainda não confirmou. */
+function atualizarFaixaEnvio() {
+  const faixa = document.getElementById("faixa-envio");
+  if (!faixa) return;
+  const marca = lerSyncJogoPendente();
+  const local = marca && TELAS_COM_FAIXA.includes(telaAtivaId()) ? jogoLocalAberto() : null;
+  const mostrar = !!local?.peladaId && String(local.peladaId) === String(marca.peladaId);
+  faixa.classList.toggle("oculto", !mostrar);
+  if (!mostrar) return;
+  // Abaixo do "voltar"/título da tela: acima dele, empurraria texto branco para o fundo claro
+  const topo = [
+    ...document.querySelectorAll(
+      ".tela.ativa > .hero-copy, .tela.ativa > .btn-voltar-suave, .tela.ativa > .partida-topo-linha"
+    ),
+  ].pop();
+  if (topo && topo.nextElementSibling !== faixa) topo.after(faixa);
+  const onde = LocalJogo.temNaoGravado() ? "Ainda não coube neste celular: não feche o app" : "Salvo neste celular";
+  document.getElementById("txt-faixa-envio").textContent = sincronizandoJogo
+    ? `${onde}. Enviando para a conta…`
+    : `${onde}; envio pendente.${marca.recusa ? ` A conta não aceitou: ${marca.recusa}` : ""}`;
+  document.getElementById("btn-reenviar-jogo").disabled = sincronizandoJogo;
 }
 
 function marcarSnapshotConfirmado(peladaId) {
@@ -1000,9 +1069,53 @@ function sincronizarEncerrarPendente() {
   _envioFilaEncerrar = enviarFilaEncerrar().finally(() => {
     _envioFilaEncerrar = null;
     atualizarAvisoSumulaPendente();
+    atualizarAvisoArmazenamento();
     atualizarBloqueiosDeJogo();
   });
   return _envioFilaEncerrar;
+}
+
+/** Cria na conta a pelada que vai receber uma súmula já finalizada. Devolve o id. */
+async function criarPeladaParaSumula(item, chave, repetindo) {
+  // O servidor fecha o rascunho aberto ao criar outra: não pode ser o que o usuário está montando
+  const emAberto = jogoLocalAberto() || (!repetindo && (await PeladaAPI.ativa())?.id);
+  if (emAberto) throw new Error("Finalize ou cancele a pelada em aberto antes de criar a desta súmula.");
+  const criada = await PeladaAPI.criar(
+    { nome: item.nome || "Minha pelada", quantidadeTimes: item.quantidadeTimes || 2, importarElenco: false },
+    chave
+  );
+  marcarPeladaEncerradaLocal(criada.id);
+  return criada.id;
+}
+
+/** Só com o toque em "Recriar súmula": a pelada original não existe mais na conta. */
+async function recriarSumulas() {
+  for (const { nome: chaveGuardada, item } of sumulasSemPelada()) {
+    if (
+      !confirm(
+        `"${item.nome || "Minha pelada"}" não existe mais na sua conta.\n\nCriar uma pelada nova na conta para guardar esta súmula?`
+      )
+    ) {
+      continue;
+    }
+    // Se a pelada voltou a responder, é só enviar de novo: criar geraria uma segunda
+    const existe = await PeladaAPI.buscar(item.peladaId).then(
+      () => true,
+      (err) => {
+        if (err.status === 404) return false;
+        throw err;
+      }
+    );
+    const novo = { ...item, peladaIdLocal: item.peladaIdLocal !== undefined ? item.peladaIdLocal : item.peladaId };
+    if (!existe) {
+      const chave = item.chaveCriacao || novaChaveIdempotencia();
+      // Chave gravada antes do pedido: se a resposta se perder, repetir não cria outra
+      if (!Cofre.tentarChave(chaveGuardada, JSON.stringify([{ ...item, chaveCriacao: chave }]))) return;
+      novo.peladaId = await criarPeladaParaSumula(item, chave, !!item.chaveCriacao);
+    }
+    enfileirarSyncEncerrar(novo);
+    localStorage.removeItem(chaveGuardada);
+  }
 }
 
 /**
@@ -1019,12 +1132,8 @@ async function criarPeladaDasSumulasAvulsas() {
     // Chave gravada antes do pedido: se a resposta se perder, repetir não cria outra
     const chaveCriacao = item.chaveCriacao || novaChaveIdempotencia();
     atualizarNaFilaEncerrar(item, { chaveCriacao }, conta);
-    const criada = await PeladaAPI.criar(
-      { nome, quantidadeTimes: item.quantidadeTimes || 2, importarElenco: false },
-      chaveCriacao
-    );
-    atualizarNaFilaEncerrar(item, { peladaId: criada.id, peladaIdLocal: item.peladaIdLocal ?? null }, conta);
-    marcarPeladaEncerradaLocal(criada.id);
+    const peladaId = await criarPeladaParaSumula(item, chaveCriacao, !!item.chaveCriacao);
+    atualizarNaFilaEncerrar(item, { peladaId, peladaIdLocal: item.peladaIdLocal ?? null }, conta);
   }
 }
 
@@ -1045,7 +1154,7 @@ async function enviarFilaEncerrar() {
       const peladaId = item.peladaId;
       if (!peladaId) {
         recusa = `"${item.nome || "Minha pelada"}" não está ligada a uma pelada da conta. Na tela inicial, toque em Enviar agora.`;
-        adiarNaFilaEncerrar(item, conta);
+        if (!adiarNaFilaEncerrar(item, conta)) break;
         adiados += 1;
         continue;
       }
@@ -1054,7 +1163,7 @@ async function enviarFilaEncerrar() {
         if (restaurarJogoRecusado(item, conta)) continue;
         recusa = "Uma súmula incompleta não pôde ser enviada. Ela está guardada neste celular.";
         if (!quarentenarItemDaFila(item, conta)) {
-          adiarNaFilaEncerrar(item, conta);
+          if (!adiarNaFilaEncerrar(item, conta)) break;
           adiados += 1;
         }
         continue;
@@ -1098,13 +1207,18 @@ async function enviarFilaEncerrar() {
         atualizarStatusSyncFim("erro");
         return enviouAlgum;
       }
+      if (err.status === 404 && quarentenarItemDaFila(item, conta, SUMULA_SEM_PELADA)) {
+        recusa = `"${item.nome || "Minha pelada"}" não existe mais na sua conta. A súmula está guardada neste celular: na tela inicial, toque em Recriar súmula.`;
+        toast(recusa);
+        continue;
+      }
       if (err.status !== 404 && restaurarJogoRecusado(item, conta)) {
         recusa = `A conta não aceitou a súmula: ${err.message}. A pelada voltou para Continuar neste celular.`;
         toast(recusa);
         continue;
       }
       recusa = `A súmula está guardada neste celular, mas a conta não aceitou: ${err.message}`;
-      adiarNaFilaEncerrar(item, conta);
+      if (!adiarNaFilaEncerrar(item, conta)) break;
       adiados += 1;
     }
   }
@@ -1167,10 +1281,13 @@ async function continuarPeladaPorId(peladaId) {
     }
 
     estado.peladaAtiva = pelada;
-    if (Number(localStorage.getItem(PELADA_KEY)) === Number(pelada.id) && tentarRetomarDoCelular(pelada.id)) {
-      return;
-    }
-    const payload = await PeladaAPI.retomarPorId(pelada.id).catch(() => null);
+    const doCelular = String(jogoLocalAberto()?.peladaId) === String(pelada.id);
+    if (doCelular && (await abrirJogoDoCelular(pelada.id))) return;
+    // Sem resposta não insiste por outras rotas; erro do servidor ainda pode usar as antigas
+    const payload = await PeladaAPI.retomarPorId(pelada.id).catch((err) => {
+      if (!err.status) throw err;
+      return null;
+    });
     if (payload?.pelada) {
       await aplicarRetomada(payload);
     } else {
@@ -1908,6 +2025,12 @@ async function editarJogador(jogadorId) {
   toast("Atualizado");
 }
 
+/** Os times gravados no celular não têm o total: soma a linha quando ele faltar. */
+function totalEstrelasTime(t) {
+  if (Number.isFinite(t.totalEstrelas)) return t.totalEstrelas;
+  return (t.jogadores || []).reduce((soma, j) => soma + (j.goleiro ? 0 : Number(j.estrelas) || 0), 0);
+}
+
 function renderTimes(times) {
   estado.times = times;
   const comGoleiro = times.filter((t) => t.goleiro).length;
@@ -1922,28 +2045,27 @@ function renderTimes(times) {
     </p>
     ${times
       .map((t) => {
+        const linha = (t.jogadores || []).filter((j) => !j.goleiro);
         const gk = t.goleiro ? t.goleiro.nome : "sem goleiro — empresta na partida";
         return `
-      <article class="time-card" style="border-left-color:${t.cor}" data-time-id="${t.id}">
+      <article class="time-card" style="border-left-color:${t.cor || "#1B5E20"}" data-time-id="${t.id}">
         <div class="time-topo">
-          <h3>${t.nome}</h3>
+          <h3>${t.nome || "Time"}</h3>
           <button type="button" class="btn-mini" data-acao="renomear" data-time-id="${t.id}">Renomear</button>
         </div>
-        <p class="estrelas-total">${t.totalEstrelas}★ linha · ${t.jogadores.length} jogadores</p>
+        <p class="estrelas-total">${totalEstrelasTime(t)}★ linha · ${linha.length} jogadores</p>
         <p class="gk-linha">Goleiro: <strong>${gk}</strong>
           <button type="button" class="btn-mini" data-acao="goleiro" data-time-id="${t.id}">Trocar</button>
         </p>
         <ul class="lista-time-jogadores" data-time-id="${t.id}">
-          ${(t.jogadores || [])
-            .slice()
-            .sort((a, b) => (a.estrelas || 0) - (b.estrelas || 0) || a.nome.localeCompare(b.nome))
+          ${ordenarPorEstrelasAsc(linha)
             .map(
               (j) => `
             <li class="jogador-time-item"
                 data-jogador-id="${j.id}"
                 data-time-origem="${t.id}">
-              <span class="jogador-nome">${j.nome}</span>
-              <span class="meta">${estrelasTexto(j.estrelas)}</span>
+              <span class="jogador-nome">${j.nome || "Jogador"}</span>
+              <span class="meta">${Number(j.estrelas) || 0}★</span>
               <button type="button" class="btn-mini" data-acao="mover" data-jogador-id="${j.id}" data-time-origem="${t.id}">Mover</button>
             </li>`
             )
@@ -1970,7 +2092,7 @@ async function escolherTimeParaMover(jogadorId, timeOrigemId) {
   }
   const timeId = await escolherOpcao(
     "Mover para qual time?",
-    destinos.map((t) => ({ id: t.id, label: `${t.nome} (${t.totalEstrelas}★)` })),
+    destinos.map((t) => ({ id: t.id, label: `${t.nome || "Time"} (${totalEstrelasTime(t)}★)` })),
     { layout: "grade" }
   );
   if (!timeId) return;
@@ -2409,22 +2531,56 @@ function atualizarTimersCartaoNaTela() {
   });
 }
 
+function partidaTemTimes(partida) {
+  return partida?.id != null && partida.timeA?.id != null && partida.timeB?.id != null;
+}
+
+/** Sem os dois times não há placar para mostrar: leva à revisão e destrava "Nova rodada". */
+function sairDePartidaIncompleta(partida) {
+  console.error("[partida] Partida sem os times", partida);
+  estado.partidaAtual = null;
+  zerarCronosDaMemoria();
+  const salva = LocalJogo.obter()?.partida;
+  if (salva && !partidaTemTimes(salva)) LocalJogo.isolarPartidaAberta();
+  const local = LocalJogo.obter();
+  estado.times = LocalJogo.listarTimes();
+  sairModoTabelaAoVivo();
+  if (local?.rodadasFinalizadas.length) {
+    renderClassificacao(estado.times, "tabela-classificacao");
+    carregarPainelCorrecao().catch((err) => console.error("[partida] Painel de correção", err));
+    mostrarTela("tela-classificacao");
+    toast("A partida aberta estava sem os times. Confira as rodadas e comece a partida de novo.");
+  } else if (estado.times.length) {
+    renderTimes(estado.times);
+    mostrarTela("tela-times");
+    toast("A partida aberta estava sem os times. Confira os times e comece a partida de novo.");
+  } else {
+    mostrarTela("tela-inicio");
+    toast("A partida aberta estava incompleta. Toque em Continuar para buscar a pelada na sua conta.");
+  }
+}
+
+/** Devolve false se a partida não pôde ser mostrada (a tela já foi trocada). */
 function renderPartida(partida) {
+  if (!partidaTemTimes(partida)) {
+    sairDePartidaIncompleta(partida);
+    return false;
+  }
   estado.partidaAtual = partida;
   LocalJogo.atualizarPartida(partida);
-  document.getElementById("nome-time-a").textContent = partida.timeA.nome;
-  document.getElementById("nome-time-b").textContent = partida.timeB.nome;
-  document.getElementById("gols-a").textContent = partida.golsTimeA;
-  document.getElementById("gols-b").textContent = partida.golsTimeB;
-  document.getElementById("lado-a").style.color = partida.timeA.cor;
-  document.getElementById("lado-b").style.color = partida.timeB.cor;
-  document.getElementById("texto-rodada").textContent = `Rodada ${partida.numeroRodada}`;
+  document.getElementById("nome-time-a").textContent = partida.timeA.nome || "Time A";
+  document.getElementById("nome-time-b").textContent = partida.timeB.nome || "Time B";
+  document.getElementById("gols-a").textContent = Number(partida.golsTimeA) || 0;
+  document.getElementById("gols-b").textContent = Number(partida.golsTimeB) || 0;
+  document.getElementById("lado-a").style.color = partida.timeA.cor || "";
+  document.getElementById("lado-b").style.color = partida.timeB.cor || "";
+  document.getElementById("texto-rodada").textContent = `Rodada ${partida.numeroRodada || ""}`.trim();
   sincronizarCronoComPartida(partida);
 
   const lista = document.getElementById("lista-eventos");
   if (!partida.eventos || !partida.eventos.length) {
     lista.innerHTML = `<li><span>Sem eventos ainda</span><span class="meta">marque gol ou cartão</span></li>`;
-    return;
+    return true;
   }
 
   // Limita a lista na tela para não pesar em 15+ rodadas com muitos lances
@@ -2459,6 +2615,7 @@ function renderPartida(partida) {
       ? `<li><span class="meta">+ ${omitidos} evento(s) anteriores</span><span></span></li>`
       : "");
   if (cartaoTimers.size) garantirLoopCartao();
+  return true;
 }
 
 function atualizarStatusSync() {
@@ -2571,16 +2728,18 @@ async function salvarTimesTemporariamente() {
       throw new Error("Nada para salvar — sorteie os times de novo");
     }
     sincronizandoJogo = true;
+    const marca = lerSyncJogoPendente();
     try {
       await PeladaAPI.sincronizarCompleta(peladaId, payload);
       marcarSnapshotConfirmado(peladaId);
-      limparSyncJogoPendente(peladaId);
+      limparSyncJogoPendente(peladaId, marca);
     } catch (err) {
       console.error("[sync] Falha ao salvar times da pelada", peladaId, err);
       marcarSyncJogoPendente(peladaId, err);
       throw err;
     } finally {
       sincronizandoJogo = false;
+      atualizarFaixaEnvio();
       if (syncJogoPendente) {
         syncJogoPendente = false;
         sincronizarJogoEmBackground();
@@ -2671,7 +2830,7 @@ async function iniciarPartidaComEscolha() {
   } catch (_) {
     /* ignore */
   }
-  renderPartida(partida);
+  if (!renderPartida(partida)) return;
   mostrarTela("tela-partida");
   reiniciarTodosCronometros();
   cronoPartidaIdLigada = String(partida.id);
@@ -3120,11 +3279,15 @@ async function executarSyncJogo() {
     if (syncJogoBloqueadoPosEncerrar) return false;
     const payload = payloadSyncDuranteJogo();
     if (!payload) return false;
+    // Pendente até a resposta: se o app fechar no meio do envio, o aviso continua
+    if (String(lerSyncJogoPendente()?.peladaId) !== String(peladaId)) marcarSyncJogoPendente(peladaId, null, conta);
+    else atualizarFaixaEnvio();
+    const marca = lerSyncJogoPendente();
     await PeladaAPI.sincronizarCompleta(peladaId, payload);
     if ((payload.times || []).length || (payload.partidas || []).length) {
       marcarSnapshotConfirmado(peladaId);
     }
-    limparSyncJogoPendente(peladaId);
+    limparSyncJogoPendente(peladaId, marca);
     return true;
   } catch (err) {
     console.error("[sync] Falha ao sincronizar pelada", peladaId, err);
@@ -3139,6 +3302,7 @@ async function executarSyncJogo() {
     } else {
       syncJogoPendente = false;
     }
+    atualizarFaixaEnvio();
   }
 }
 
@@ -3203,6 +3367,8 @@ async function finalizarPartidaAtual() {
     renderClassificacao(timesLocais, "tabela-classificacao");
   }
   LocalJogo.finalizarPartidaLocal(partida, timesLocais);
+  const peladaId = LocalJogo.obter()?.peladaId;
+  if (peladaId) marcarSyncJogoPendente(peladaId);
   sincronizarJogoAgora().catch(() => {});
 
   sairModoTabelaAoVivo();
@@ -3346,7 +3512,7 @@ async function carregarPainelCorrecao() {
     .map(
       (p) => `
     <li>
-      <span>${String(p.numeroRodada).padStart(2, "0")}ª · ${p.timeA.nome} ${p.golsTimeA} x ${p.golsTimeB} ${p.timeB.nome}</span>
+      <span>${String(p.numeroRodada || "").padStart(2, "0")}ª · ${p.timeA?.nome || "Time A"} ${Number(p.golsTimeA) || 0} x ${Number(p.golsTimeB) || 0} ${p.timeB?.nome || "Time B"}</span>
       <span class="meta-acoes">
         <span class="meta">${p.status === "EM_ANDAMENTO" ? "aberta" : "ok"}</span>
         <button type="button" class="btn-apagar" data-cancelar-partida="${p.id}" aria-label="Cancelar partida ${p.numeroRodada}">Cancelar</button>
@@ -3626,10 +3792,45 @@ function atualizarUserBar() {
   atualizarVisibilidadeSumulaManual();
 }
 
+/**
+ * Box Continuar. Sem resposta da conta, aparece sempre que há algo deste usuário no celular:
+ * jogo aberto, súmula na fila ou dado em quarentena.
+ */
+function pintarContinuar(semConexao) {
+  const box = document.getElementById("box-continuar");
+  if (!box) return;
+  const ativa = estado.peladaAtiva?.id && !deveOcultarContinuar(estado.peladaAtiva.id) ? estado.peladaAtiva : null;
+  const local = jogoLocalAberto();
+  const mostrarLocal =
+    !!local && (semConexao || (!!local.peladaId && (!deveOcultarBoxContinuar() || LocalJogo.temTimesOuRodadas())));
+  let texto = "";
+  if (mostrarLocal && (semConexao || !ativa)) {
+    if (local.peladaId) limparOcultarContinuar();
+    texto = "Você tem uma pelada salva neste celular.";
+  } else if (ativa) {
+    texto =
+      ativa.status === "AGUARDANDO"
+        ? "Você tem uma pelada em preparação."
+        : "Você tem uma pelada em andamento.";
+  } else if (semConexao && lerFilaSyncEncerrar().length) {
+    texto = "Há súmula finalizada neste celular aguardando envio.";
+  } else if (semConexao && Cofre.listarQuarentena().length) {
+    texto = "Há dados guardados neste celular. Quando a conta responder, Continuar busca a pelada nela.";
+  }
+  box.classList.toggle("oculto", !texto);
+  if (texto) {
+    document.querySelector("#box-continuar .continuar-txt").textContent = semConexao
+      ? `Modo offline: sem resposta da sua conta. ${texto}`
+      : texto;
+  }
+}
+
 async function entrarNaHome() {
   atualizarUserBar();
-  if (typeof PlanoApp !== "undefined") await PlanoApp.sincronizar();
   mostrarTela("tela-inicio");
+  // Antes da rede: o que está neste celular não pode esperar a conta responder
+  pintarContinuar(navigator.onLine === false);
+  if (typeof PlanoApp !== "undefined") await PlanoApp.sincronizar();
   sincronizarApaguesPendentes().catch(() => {});
   // Espera a fila de Finalizar: se concluiu, some Continuar e vira súmula no histórico
   await sincronizarEncerrarPendente().catch(() => {});
@@ -3639,10 +3840,8 @@ async function entrarNaHome() {
     .catch((err) => console.warn("[armazenamento] Não conferiu dados sem dono", err));
   // Salvar da aba Elenco que ficou sem rede: sobe agora
   if (temElencoPendente()) reenviarElencoPendente().catch(() => {});
-  const box = document.getElementById("box-continuar");
   const boxHistorico = document.getElementById("box-historico-recente");
   const listaHome = document.getElementById("lista-historico-home");
-  if (box) box.classList.add("oculto");
   if (boxHistorico) boxHistorico.classList.add("oculto");
 
   configurarCliqueHistorico(listaHome);
@@ -3652,14 +3851,13 @@ async function entrarNaHome() {
   const local = jogoLocalAberto();
   // Jogo em aberto aqui não pode ser tratado como já encerrado (marca antiga de pelada reaberta)
   if (local) limparEncerradaLocal(local.peladaId);
-  let idAtiva = null;
 
+  let semConexao = false;
   try {
     const ativa = await PeladaAPI.ativa();
     if (ativa && ativa.id && deveOcultarContinuar(ativa.id)) {
       // Já Finalizou neste aparelho → NÃO é Continuar; é súmula no histórico
       estado.peladaAtiva = null;
-      idAtiva = null;
       // Garante ENCERRADA no servidor se a fila perdeu o payload
       if (!syncEncerrarPendentePara(ativa.id)) {
         await garantirEncerradaNoServidor(ativa.id);
@@ -3669,36 +3867,18 @@ async function entrarNaHome() {
       limparOcultarContinuar();
       estado.peladaAtiva = ativa;
       estado.ultimaPelada = ativa;
-      idAtiva = ativa.id;
-      if (box) {
-        const statusTxt =
-          ativa.status === "AGUARDANDO"
-            ? "Você tem uma pelada em preparação."
-            : "Você tem uma pelada em andamento.";
-        document.querySelector("#box-continuar .continuar-txt").textContent = statusTxt;
-        box.classList.remove("oculto");
-      }
     } else {
       estado.peladaAtiva = null;
       if (!lerSyncEncerrarPendente()?.payload) limparOcultarContinuar();
     }
-  } catch (_) {
-    /* API oscilando */
+    // A conta está respondendo: aproveita para mandar o jogo que ficou pendente
+    if (temSyncJogoPendente()) sincronizarJogoEmBackground();
+  } catch (err) {
+    if (!getToken()) return;
+    console.warn("[home] Conta sem resposta", err);
+    semConexao = true;
   }
-
-  // Jogo local interrompido (sem Finalizar): Continuar neste celular
-  if (
-    box &&
-    !idAtiva &&
-    local?.peladaId &&
-    (!deveOcultarBoxContinuar() || LocalJogo.temTimesOuRodadas())
-  ) {
-    limparOcultarContinuar();
-    box.classList.remove("oculto");
-    document.querySelector("#box-continuar .continuar-txt").textContent =
-      "Você tem uma pelada salva neste celular.";
-    idAtiva = local.peladaId;
-  }
+  pintarContinuar(semConexao);
 
   atualizarBloqueiosDeJogo();
 
@@ -3706,19 +3886,109 @@ async function entrarNaHome() {
   await atualizarHistoricoHome();
 }
 
-async function retomarPelada(pelada) {
-  syncJogoBloqueadoPosEncerrar = false;
-  estado.peladaId = pelada.id;
-  Cofre.tentarChave(PELADA_KEY, String(pelada.id));
-  limparApagarPendente(pelada.id);
+/** Erro que encerra a retomada: nada mudou no celular e só um novo toque tenta de novo. */
+function erroRetomada(mensagem) {
+  return Object.assign(new Error(mensagem), { retomadaAbortada: true });
+}
 
-  if (tentarRetomarDoCelular(pelada.id)) {
+/** A pelada `peladaId` está aberta na tela: o que for salvo daqui em diante é dela. */
+function fixarPeladaAberta(peladaId) {
+  estado.peladaId = peladaId;
+  Cofre.tentarChave(PELADA_KEY, String(peladaId));
+  syncJogoBloqueadoPosEncerrar = false;
+}
+
+/**
+ * Cabe um jogo por conta neste celular. Antes de trocar, garante que o atual está inteiro na
+ * conta; se não der para garantir, a troca não acontece.
+ */
+async function liberarJogoLocalPara(peladaId) {
+  const local = jogoLocalAberto();
+  if (!local) {
+    soltarJogoLocalFinalizado();
     return;
   }
-  soltarJogoLocalFinalizado();
+  if (String(local.peladaId) === String(peladaId) || !LocalJogo.temTimesOuRodadas()) return;
+  if (!local.peladaId) {
+    // Jogo avulso não tem para onde ir na conta: fica guardado
+    if (!LocalJogo.temRodadasOuPartida()) return;
+    if (Cofre.quarentenar(Cofre.DADOS[0], { ruim: JSON.stringify(local), motivo: "conflito" })) return;
+    throw erroRetomada("Sem espaço para guardar o jogo que está neste celular. Libere espaço e tente de novo.");
+  }
+  let naConta = false;
+  if (!LocalJogo.temPartidaAberta() && (await sincronizarJogoAgora())) {
+    // O servidor responde ok mesmo quando ignora um envio com menos rodadas: confere
+    const rodadas = await PeladaAPI.listarPartidas(local.peladaId).catch(() => null);
+    naConta = rodadas?.length === local.rodadasFinalizadas.length;
+  }
+  if (!naConta) {
+    throw erroRetomada(
+      `"${local.nome}" tem mudanças que só estão neste celular. Na tela inicial, toque em Continuar e finalize essa pelada antes.`
+    );
+  }
+}
+
+/** Rodadas com os lances (a lista da conta vem só com o placar). Se uma falhar, falha tudo. */
+async function buscarRodadasCompletas(resumos) {
+  const completas = new Array(resumos.length);
+  let proxima = 0;
+  const buscar = async () => {
+    while (proxima < resumos.length) {
+      const i = proxima++;
+      completas[i] = await PeladaAPI.buscarPartida(resumos[i].id);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(4, resumos.length) }, buscar));
+  return completas;
+}
+
+/**
+ * Traz a pelada inteira da conta para este celular. Tudo ou nada: qualquer falha aborta sem
+ * gravar, porque o próximo envio substitui a conta pelo que estiver aqui.
+ */
+async function importarPeladaDaConta(pelada, payload) {
+  const conta = Cofre.conta();
+  try {
+    const partidas = Array.isArray(payload?.partidas) ? payload.partidas : await PeladaAPI.listarPartidas(pelada.id);
+    if (!Array.isArray(partidas)) throw new Error("A conta não devolveu as rodadas");
+    const [times, jogadores, observacoes, rodadas] = await Promise.all([
+      Array.isArray(payload?.times) ? payload.times : PeladaAPI.listarTimes(pelada.id),
+      PeladaAPI.listarJogadores(pelada.id),
+      PeladaAPI.listarObservacoes(pelada.id),
+      buscarRodadasCompletas(partidas),
+    ]);
+    const dados = { pelada, times, jogadores, observacoes, partidas: rodadas };
+    // Confere antes de mexer no jogo que está no celular
+    LocalJogo.montarDoServidor(dados);
+    await liberarJogoLocalPara(pelada.id);
+    if (Cofre.conta() !== conta) throw erroContaMudou();
+    LocalJogo.hidratarTimesDoServidor(dados);
+  } catch (err) {
+    console.error("[retomada] Abortada", pelada.id, err);
+    if (err.retomadaAbortada || !getToken()) throw err;
+    throw erroRetomada("Não deu para carregar as rodadas desta pelada. Nada mudou neste celular. Toque de novo para tentar.");
+  }
+  marcarSnapshotConfirmado(pelada.id);
+}
+
+/**
+ * Contrato: 1) jogo desta pelada neste celular vale mais que a conta, exceto se aqui não há
+ * nenhuma rodada e lá há; 2) senão, importa tudo da conta; 3) se algo falhar, nada muda.
+ */
+async function retomarPelada(pelada, payload = null) {
+  // Voltou a jogar: um "apagar" antigo na fila não pode levar a súmula depois
+  limparApagarPendente(pelada.id);
+
+  const desatualizado = (payload?.partidas || []).length > 0 && !LocalJogo.temRodadasOuPartida();
+  if (!desatualizado && tentarRetomarDoCelular(pelada.id)) {
+    fixarPeladaAberta(pelada.id);
+    return;
+  }
 
   if (pelada.status === "AGUARDANDO") {
-    const lista = await hidratarCadastroAoRetomar(pelada, null);
+    await liberarJogoLocalPara(pelada.id);
+    const lista = await hidratarCadastroAoRetomar(pelada, payload);
+    fixarPeladaAberta(pelada.id);
     await carregarCadastro();
     mostrarTela("tela-jogadores");
     toast(
@@ -3730,70 +4000,15 @@ async function retomarPelada(pelada) {
   }
 
   if (pelada.status === "EM_ANDAMENTO") {
-    let times = [];
-    try {
-      times = await PeladaAPI.listarTimes(estado.peladaId);
-      estado.times = times;
-    } catch (_) {
-      /* segue tentando partidas */
-    }
-
-    let partidas = [];
-    try {
-      partidas = await PeladaAPI.listarPartidas(estado.peladaId);
-    } catch (_) {
-      partidas = [];
-    }
-
-    const aberta = (partidas || []).find((p) => p.status === "EM_ANDAMENTO");
-    if (aberta) {
-      try {
-        const completa = await PeladaAPI.buscarPartida(aberta.id);
-        renderPartida(completa);
-        mostrarTela("tela-partida");
-        toast("Partida retomada!");
-        return;
-      } catch (_) {
-        // Placar resumido ainda abre a tela; usuário pode atualizar tocando de novo
-        renderPartida({
-          ...aberta,
-          eventos: [],
-          jogadoresTimeA: [],
-          jogadoresTimeB: [],
-          goleirosPelada: [],
-        });
-        mostrarTela("tela-partida");
-        toast("Partida aberta — se faltar detalhe, toque Continuar de novo");
-        return;
-      }
-    }
-    if ((partidas || []).length) {
-      try {
-        await irParaClassificacao();
-        toast("Pelada retomada — classificação");
-        return;
-      } catch (_) {
-        /* cai nos times */
-      }
-    }
-    if (times.length) {
-      const locais = LocalJogo.hidratarTimesDoServidor({
-        peladaId: pelada.id,
-        nome: pelada.nome,
-        quantidadeTimes: pelada.quantidadeTimes || times.length,
-        times,
-      });
-      estado.times = locais;
-      renderTimes(locais);
-      mostrarTela("tela-times");
-      toast("Pelada retomada — times salvos");
-      return;
-    }
-    throw new Error("Conexão oscilou. Toque de novo em Continuar.");
+    await importarPeladaDaConta(pelada, payload);
+    fixarPeladaAberta(pelada.id);
+    tentarRetomarDoCelular(pelada.id);
+    return;
   }
 
   if (pelada.status === "ENCERRADA") {
-    const resumo = await PeladaAPI.resumo(estado.peladaId);
+    const resumo = await PeladaAPI.resumo(pelada.id);
+    fixarPeladaAberta(pelada.id);
     estado.resumoAtual = resumo;
     renderResumoOficial(resumo);
     await carregarObservacoes(null, "atraso-jogador-fim");
@@ -3804,96 +4019,31 @@ async function retomarPelada(pelada) {
   mostrarTela("tela-inicio");
 }
 
-/** Abre a pelada usando o payload único de /ativa/retomar (mais estável no celular). */
+/** Abre a pelada a partir do payload único de /ativa/retomar ou /{id}/retomar. */
 async function aplicarRetomada(payload) {
   const pelada = payload?.pelada;
   if (!pelada || !pelada.id) {
     throw new Error("Nenhuma pelada ativa");
   }
-
-  estado.peladaId = pelada.id;
   estado.peladaAtiva = pelada;
-  Cofre.tentarChave(PELADA_KEY, String(pelada.id));
-  syncJogoBloqueadoPosEncerrar = false;
-  // Voltou a jogar: um "apagar" antigo na fila não pode levar a súmula depois
-  limparApagarPendente(pelada.id);
+  await retomarPelada(pelada, payload);
+}
 
-  // Preferência: o que está salvo neste celular (jogo local-first)
-  if (tentarRetomarDoCelular(pelada.id)) {
-    return;
-  }
-  soltarJogoLocalFinalizado();
-
-  if (pelada.status === "AGUARDANDO") {
-    const lista = await hidratarCadastroAoRetomar(pelada, payload);
-    await carregarCadastro();
-    mostrarTela("tela-jogadores");
-    toast(
-      lista.length
-        ? `Pelada retomada — ${lista.length} no cadastro`
-        : "Pelada retomada — cadastro vazio"
-    );
-    return;
-  }
-
-  if (pelada.status === "EM_ANDAMENTO") {
-    // Classificação local manda se tiver mais rodadas que o payload do servidor
-    if (Array.isArray(payload.times)) {
-      const local = LocalJogo.obter();
-      const timesLocais = local?.times || estado.times || [];
-      if (somaJogosTimes(timesLocais) >= somaJogosTimes(payload.times)) {
-        estado.times = timesLocais.length ? timesLocais : payload.times;
-      } else {
-        estado.times = payload.times;
-        LocalJogo.salvarTimes(payload.times);
-      }
-    }
-
-    if (payload.partidaAberta && payload.partidaAberta.id) {
-      const local = LocalJogo.obter();
-      if (
-        local?.partida &&
-        local.partida.id === payload.partidaAberta.id &&
-        (local.partida.golsTimeA || 0) + (local.partida.golsTimeB || 0) >
-          (payload.partidaAberta.golsTimeA || 0) + (payload.partidaAberta.golsTimeB || 0)
-      ) {
-        renderPartida(local.partida);
-      } else {
-        renderPartida(payload.partidaAberta);
-      }
-      mostrarTela("tela-partida");
-      toast("Partida retomada!");
-      return;
-    }
-
-    const partidas = payload.partidas || [];
-    if (partidas.length || somaJogosTimes(estado.times) > 0) {
-      if (estado.times.length) {
-        renderClassificacao(estado.times, "tabela-classificacao");
-        mostrarTela("tela-classificacao");
-      } else {
-        await irParaClassificacao();
-      }
-      toast("Pelada retomada — classificação");
-      return;
-    }
-
-    if ((estado.times || []).length) {
-      const locais = LocalJogo.hidratarTimesDoServidor({
-        peladaId: pelada.id,
-        nome: pelada.nome,
-        quantidadeTimes: pelada.quantidadeTimes || estado.times.length,
-        times: estado.times,
-      });
-      estado.times = locais;
-      renderTimes(locais);
-      mostrarTela("tela-times");
-      toast("Pelada retomada — times salvos");
-      return;
+/**
+ * Abre o jogo deste celular. Se aqui só há cadastro ou times, pergunta antes à conta se outro
+ * aparelho já marcou rodadas (uma tentativa curta: sem resposta, vale o celular).
+ */
+async function abrirJogoDoCelular(peladaId) {
+  if (peladaId && getToken() && !LocalJogo.temRodadasOuPartida()) {
+    const payload = await PeladaAPI.retomarPorId(peladaId, { retry: false, limiteMs: 6000 }).catch(() => null);
+    if (payload?.pelada?.status === "EM_ANDAMENTO" && (payload.partidas || []).length) {
+      await aplicarRetomada(payload);
+      return true;
     }
   }
-
-  await retomarPelada(pelada);
+  if (!tentarRetomarDoCelular(peladaId)) return false;
+  if (peladaId) fixarPeladaAberta(peladaId);
+  return true;
 }
 
 /** Retoma placar/partida salvos neste navegador (mesmo se a API estiver oscilando). */
@@ -3902,13 +4052,13 @@ function tentarRetomarDoCelular(peladaId) {
   if (!local || String(local.peladaId) !== String(peladaId)) return false;
 
   estado.peladaId = local.peladaId;
-  if (Array.isArray(local.times) && local.times.length) {
-    estado.times = local.times;
-  }
+  // Os times gravados não têm o total de estrelas e trazem o goleiro junto da linha
+  const times = LocalJogo.listarTimes();
+  if (times.length) estado.times = times;
 
   // Partida ainda aberta neste celular
-  if (local.partida && local.partida.status !== "FINALIZADA" && local.partida.timeA) {
-    renderPartida(local.partida);
+  if (local.partida && local.partida.status !== "FINALIZADA") {
+    if (!renderPartida(local.partida)) return true;
     mostrarTela("tela-partida");
     toast("Partida retomada");
     return true;
@@ -3921,6 +4071,7 @@ function tentarRetomarDoCelular(peladaId) {
   ) {
     if (estado.times.length) {
       renderClassificacao(estado.times, "tabela-classificacao");
+      carregarPainelCorrecao().catch((err) => console.error("[retomada] Painel de correção", err));
       mostrarTela("tela-classificacao");
       toast("Classificação retomada");
       return true;
@@ -3928,8 +4079,8 @@ function tentarRetomarDoCelular(peladaId) {
   }
 
   // Times já sorteados (mesmo sem partida aberta) — NÃO voltar ao cadastro
-  if ((local.times || []).length) {
-    renderTimes(local.times);
+  if (times.length) {
+    renderTimes(times);
     mostrarTela("tela-times");
     toast("Times retomados");
     return true;
@@ -3967,6 +4118,8 @@ async function bootAuth() {
     return;
   }
   if (typeof PlanoApp !== "undefined") PlanoApp.sincronizar().catch(() => {});
+  mostrarTela("tela-inicio");
+  pintarContinuar(navigator.onLine === false);
   try {
     await PeladaAPI.ativa();
     await entrarNaHome();
@@ -3980,16 +4133,16 @@ async function bootAuth() {
     toast(err.message || "Servidor acordando… tente Continuar de novo");
     await entrarNaHome();
   }
-  // Se o botão Voltar do Android fechou o app no meio do jogo, reabre direto
-  tentarAbrirJogoLocalSalvo();
+  // Se o botão Voltar do Android fechou o app no meio do jogo, reabre direto (se ainda está na Home)
+  if (telaAtivaId() === "tela-inicio") await tentarAbrirJogoLocalSalvo().catch((err) => toast(err.message));
 }
 
 /** Abre partida/times salvos neste celular sem exigir toque em Continuar. */
-function tentarAbrirJogoLocalSalvo() {
+async function tentarAbrirJogoLocalSalvo() {
   if (deveOcultarBoxContinuar()) return false;
   const local = jogoLocalAberto();
   if (!local?.peladaId) return false;
-  return tentarRetomarDoCelular(local.peladaId);
+  return abrirJogoDoCelular(local.peladaId);
 }
 
 function telaAtivaId() {
@@ -4237,9 +4390,28 @@ document.getElementById("btn-copiar-quarentena")?.addEventListener("click", asyn
 });
 
 document.getElementById("btn-descartar-quarentena")?.addEventListener("click", () => {
-  if (!confirm("Apagar de vez os dados guardados?\n\nDepois disso não dá para recuperar.")) return;
+  const sumulas = sumulasSemPelada().length;
+  const inclui = sumulas ? `\n\nIsso inclui ${sumulas} súmula(s) que ainda dá para recriar.` : "";
+  if (!confirm(`Apagar de vez os dados guardados?${inclui}\n\nDepois disso não dá para recuperar.`)) return;
   Cofre.descartarQuarentena();
   atualizarAvisoArmazenamento();
+});
+
+document.getElementById("btn-recriar-sumula")?.addEventListener("click", (e) => {
+  comTrava("recriar-sumula", e.currentTarget, async () => {
+    await comLoading(async () => {
+      await recriarSumulas();
+      await sincronizarEncerrarPendente();
+    }, "Recriando súmula...");
+    if (sumulasSemPelada().length || lerFilaSyncEncerrar().length) return;
+    toast("Súmula salva na sua conta");
+    await entrarNaHome();
+  }).catch((err) => toast(err.message));
+});
+
+document.getElementById("btn-reenviar-jogo")?.addEventListener("click", async () => {
+  const enviou = await sincronizarJogoAgora();
+  toast(enviou ? "Enviado para a sua conta" : "Ainda não deu para enviar. O jogo continua salvo neste celular.");
 });
 
 document.getElementById("btn-continuar").addEventListener("click", async () => {
@@ -4248,44 +4420,39 @@ document.getElementById("btn-continuar").addEventListener("click", async () => {
   try {
     await comLoading(async () => {
       const local = jogoLocalAberto();
+      const idNaConta = estado.peladaAtiva?.id;
       // Rascunho deste celular não passa na frente de outra pelada já aberta na conta
-      const outraNaConta = estado.peladaAtiva?.id && String(estado.peladaAtiva.id) !== String(local?.peladaId);
-      const usarLocal = local?.peladaId && (!outraNaConta || LocalJogo.temTimesOuRodadas());
-      if (usarLocal && tentarRetomarDoCelular(local.peladaId)) {
+      const outraNaConta = idNaConta && String(idNaConta) !== String(local?.peladaId);
+      const usarLocal = local && (!outraNaConta || (local.peladaId && LocalJogo.temTimesOuRodadas()));
+      if (usarLocal && (await abrirJogoDoCelular(local.peladaId))) return;
+
+      // Só há súmula finalizada: continuar é enviá-la, não reabrir a pelada
+      if (!local && lerFilaSyncEncerrar().length) {
+        await sincronizarEncerrarPendente();
+        if (lerFilaSyncEncerrar().length) {
+          throw new Error("A súmula ainda não chegou à conta. Ela continua guardada neste celular.");
+        }
+        await entrarNaHome();
         return;
       }
 
-      let ultimoErro = null;
-      for (let t = 1; t <= 3; t++) {
-        try {
-          let payload = null;
-          try {
-            payload = await PeladaAPI.retomar();
-          } catch (_) {
-            payload = null;
-          }
-
-          if (payload && payload.pelada && payload.pelada.id) {
-            await aplicarRetomada(payload);
-            return;
-          }
-
-          const ativa = await PeladaAPI.ativa();
-          if (!ativa || !ativa.id) {
-            toast("Nenhuma pelada ativa");
-            document.getElementById("box-continuar").classList.add("oculto");
-            return;
-          }
-          estado.peladaAtiva = ativa;
-          await retomarPelada(ativa);
-          return;
-        } catch (err) {
-          ultimoErro = err;
-          if (!getToken()) throw err;
-          if (t < 3) await new Promise((r) => setTimeout(r, 1200 * t));
-        }
+      // api() já tenta de novo sozinha; daqui em diante, falhou = novo toque
+      const payload = await PeladaAPI.retomar().catch((err) => {
+        if (!err.status) throw err;
+        return null;
+      });
+      if (payload?.pelada?.id) {
+        await aplicarRetomada(payload);
+        return;
       }
-      throw ultimoErro || new Error("Não deu para continuar. Espere e tente de novo.");
+      const ativa = await PeladaAPI.ativa();
+      if (!ativa?.id) {
+        toast("Nenhuma pelada ativa");
+        document.getElementById("box-continuar").classList.add("oculto");
+        return;
+      }
+      estado.peladaAtiva = ativa;
+      await retomarPelada(ativa);
     }, "Abrindo pelada...");
   } catch (err) {
     toast(err.message || "Não deu para continuar");

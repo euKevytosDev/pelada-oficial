@@ -77,8 +77,8 @@ const Cofre = (() => {
     return localStorage.getItem(DONO_KEY) || conta();
   }
 
-  function avisar(tipo) {
-    if (typeof aoProblemaDeArmazenamento === "function") aoProblemaDeArmazenamento(tipo);
+  function avisar(tipo, motivo) {
+    if (typeof aoProblemaDeArmazenamento === "function") aoProblemaDeArmazenamento(tipo, motivo);
   }
 
   function escreverConfirmando(nome, valor) {
@@ -128,7 +128,7 @@ const Cofre = (() => {
     if (ok) bloqueadas.delete(origem);
     else bloqueadas.add(origem);
     console.error(`[armazenamento] ${base}: ${motivo}`, ok ? `guardado em ${destino}` : "sem espaço para a cópia");
-    avisar(ok ? "quarentena" : "cota");
+    avisar(ok ? "quarentena" : "cota", motivo);
     return ok;
   }
 
@@ -323,6 +323,27 @@ function pareceServidorAcordando(resposta, corpoTexto) {
   return false;
 }
 
+/** Sem resposta completa nesse tempo, o pedido é cancelado e conta como falha de rede. */
+const LIMITE_RESPOSTA_MS = 20000;
+
+/** fetch com limite de tempo; o corpo também precisa chegar dentro dele. Falha de rede nunca tem `status`. */
+async function pedir(url, opcoes, limiteMs = LIMITE_RESPOSTA_MS) {
+  const controle = typeof AbortController === "function" ? new AbortController() : null;
+  const timer = controle ? setTimeout(() => controle.abort(), limiteMs) : null;
+  try {
+    const resposta = await fetch(url, controle ? { ...opcoes, signal: controle.signal } : opcoes);
+    const texto = resposta.status === 204 ? "" : await resposta.text();
+    return { resposta, texto };
+  } catch (_) {
+    const esgotou = !!controle?.signal.aborted;
+    const err = new Error(esgotou ? "O servidor demorou para responder. Tente de novo." : "Sem conexão com o servidor");
+    err.tempoEsgotado = esgotou;
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Confirma se o token ainda vale (chamada leve).
  * Rede/servidor dormindo → assume que ainda vale (não desloga).
@@ -331,7 +352,7 @@ async function sessaoAindaValida() {
   const token = getToken();
   if (!token) return false;
   try {
-    const resposta = await fetch(`${API_BASE}/peladas/ativa`, {
+    const { resposta } = await pedir(`${API_BASE}/peladas/ativa`, {
       headers: {
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
@@ -351,23 +372,14 @@ async function sessaoAindaValida() {
   }
 }
 
-async function lerMensagemErro(resposta) {
-  const ct = resposta.headers.get("content-type") || "";
-  if (ct.includes("json")) {
-    try {
-      const erro = await resposta.json();
-      return erro.message || erro.error || `Erro HTTP ${resposta.status}`;
-    } catch (_) {
-      /* ignore */
-    }
-  }
+function mensagemDeErro(resposta, texto) {
+  const padrao = `Erro HTTP ${resposta.status}`;
   try {
-    const texto = await resposta.text();
-    if (texto && texto.length < 160) return texto;
+    const erro = JSON.parse(texto);
+    return erro.message || erro.error || padrao;
   } catch (_) {
-    /* ignore */
+    return texto && texto.length < 160 ? texto : padrao;
   }
-  return `Erro HTTP ${resposta.status}`;
 }
 
 function ehRotaPublica(caminho) {
@@ -388,6 +400,7 @@ function erroContaMudou() {
 async function api(caminho, opcoes = {}) {
   const maxTentativas = opcoes.retry === false ? 1 : 6;
   let ultimoErro = null;
+  let esgotados = 0;
   const rotaPublica = ehRotaPublica(caminho);
   // O pedido inteiro (com as novas tentativas) pertence à conta que o iniciou
   const token = getToken();
@@ -396,6 +409,7 @@ async function api(caminho, opcoes = {}) {
   for (let tentativa = 1; tentativa <= maxTentativas; tentativa++) {
     if (contaMudou()) throw erroContaMudou();
     let resposta;
+    let texto;
     try {
       const headers = {
         "Content-Type": "application/json",
@@ -408,11 +422,14 @@ async function api(caminho, opcoes = {}) {
 
       const fetchOpts = { ...opcoes, headers };
       delete fetchOpts.retry;
+      delete fetchOpts.limiteMs;
 
-      resposta = await fetch(`${API_BASE}${caminho}`, fetchOpts);
-    } catch (_) {
-      ultimoErro = new Error("Sem conexão com o servidor");
-      if (tentativa < maxTentativas) {
+      ({ resposta, texto } = await pedir(`${API_BASE}${caminho}`, fetchOpts, opcoes.limiteMs));
+    } catch (err) {
+      ultimoErro = err;
+      if (err.tempoEsgotado) esgotados += 1;
+      // Servidor travado: uma nova tentativa basta, senão a tela esperaria minutos
+      if (tentativa < maxTentativas && esgotados < 2) {
         await sleep(1200 * tentativa);
         continue;
       }
@@ -422,7 +439,7 @@ async function api(caminho, opcoes = {}) {
     if (contaMudou()) throw erroContaMudou();
 
     if (resposta.status === 401 || resposta.status === 403) {
-      const mensagem = await lerMensagemErro(resposta);
+      const mensagem = mensagemDeErro(resposta, texto);
       if (rotaPublica || !getToken()) {
         throw new Error(mensagem);
       }
@@ -440,28 +457,15 @@ async function api(caminho, opcoes = {}) {
     }
 
     if (!resposta.ok) {
-      const texto = await resposta.clone().text();
       const acordando = pareceServidorAcordando(resposta, texto);
       if (acordando && tentativa < maxTentativas) {
         await sleep(2000 * tentativa);
         continue;
       }
-      let mensagem = `Erro HTTP ${resposta.status}`;
-      try {
-        const erro = JSON.parse(texto);
-        mensagem = erro.message || erro.error || mensagem;
-      } catch (_) {
-        if (texto && texto.length < 120) mensagem = texto;
-      }
       // 404 do proxy não é "pelada não existe"
-      throw erroHttp(mensagem, acordando ? 503 : resposta.status);
+      throw erroHttp(mensagemDeErro(resposta, texto), acordando ? 503 : resposta.status);
     }
 
-    if (resposta.status === 204) {
-      return null;
-    }
-
-    const texto = await resposta.text();
     if (!texto) {
       return null;
     }
@@ -524,6 +528,7 @@ const PeladaAPI = {
     try {
       return await api(`/peladas/${peladaId}/jogadores`);
     } catch (err) {
+      if (!err.status) throw err;
       // Fallback se /jogadores falhar (proxy/rota instável)
       return api(`/peladas/${peladaId}/atletas`);
     }
@@ -566,7 +571,7 @@ const PeladaAPI = {
     api(`/peladas/${peladaId}`, { method: "DELETE", retry: 2 }),
   descartar: (peladaId) =>
     api(`/peladas/${peladaId}/descartar`, { method: "DELETE", retry: false }),
-  retomarPorId: (peladaId) => api(`/peladas/${peladaId}/retomar`),
+  retomarPorId: (peladaId, opcoes) => api(`/peladas/${peladaId}/retomar`, opcoes),
   resumo: async (peladaId) => {
     try {
       return await api(`/peladas/${peladaId}/sumula`);
@@ -588,7 +593,8 @@ const PeladaAPI = {
   buscarPartida: async (partidaId) => {
     try {
       return await api(`/partidas/${partidaId}`);
-    } catch (_) {
+    } catch (err) {
+      if (!err.status) throw err;
       return api(`/jogos/${partidaId}`);
     }
   },

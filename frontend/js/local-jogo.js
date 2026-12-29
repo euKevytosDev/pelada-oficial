@@ -489,9 +489,10 @@ const LocalJogo = (() => {
     const gk = jogadores.find((j) => j.goleiro) || t.goleiro || null;
     return {
       ...t,
+      nome: t.nome || "Time",
       jogadores: linha,
       goleiro: gk ? { id: gk.id, nome: gk.nome, golsSofridos: gk.golsSofridos || 0 } : null,
-      totalEstrelas: linha.reduce((acc, j) => acc + (j.estrelas || 0), 0),
+      totalEstrelas: linha.reduce((acc, j) => acc + (Number(j.estrelas) || 0), 0),
     };
   }
 
@@ -641,83 +642,127 @@ const LocalJogo = (() => {
   }
 
   /**
-   * Reconstrói o jogo local a partir dos times do servidor
-   * (Continuar / outro aparelho depois de "Salvar times").
+   * Monta o jogo local a partir da conta (Continuar em outro aparelho), sem gravar.
+   * Exige as rodadas completas: o próximo envio substitui o que está na conta, então faltar
+   * lance, jogador ou observação aqui apagaria lá. Qualquer furo lança erro.
    */
-  function hidratarTimesDoServidor({ peladaId, nome, quantidadeTimes, times: timesApi }) {
-    const times = [];
-    const jogadores = [];
-    const vistoJog = new Set();
-
-    for (const t of timesApi || []) {
-      const linha = (t.jogadores || []).map((j) => ({
-        id: j.id,
-        nome: j.nome,
-        estrelas: Number(j.estrelas) || 3,
-        goleiro: false,
-        apto: j.apto !== false,
-        timeId: t.id,
-        gols: j.gols || 0,
-        assistencias: j.assistencias || 0,
-        golsContra: j.golsContra || 0,
-        cartoesAmarelos: j.cartoesAmarelos || 0,
-        cartoesVermelhos: j.cartoesVermelhos || 0,
-        golsSofridos: 0,
-      }));
-      const gkRaw = t.goleiro || null;
-      const gk = gkRaw
-        ? {
-            id: gkRaw.id,
-            nome: gkRaw.nome,
-            estrelas: 0,
-            goleiro: true,
-            apto: gkRaw.apto !== false,
-            timeId: t.id,
-            gols: 0,
-            assistencias: 0,
-            golsContra: 0,
-            cartoesAmarelos: 0,
-            cartoesVermelhos: 0,
-            golsSofridos: gkRaw.golsSofridos || 0,
-          }
-        : null;
-
-      const membros = gk ? [...linha, gk] : [...linha];
-      for (const j of membros) {
-        if (vistoJog.has(String(j.id))) continue;
-        vistoJog.add(String(j.id));
-        jogadores.push({ ...j });
+  function montarDoServidor({ pelada, times: timesApi, partidas, jogadores: cadastro, observacoes }) {
+    if (![timesApi, partidas, cadastro, observacoes].every(Array.isArray) || !timesApi.length) {
+      throw new Error("Dados da pelada incompletos");
+    }
+    const jogadores = new Map();
+    const incluir = (j, goleiro, timeId) => {
+      const id = String(j.id);
+      if (!jogadores.has(id)) {
+        jogadores.set(id, {
+          id: j.id,
+          nome: j.nome || "Jogador",
+          estrelas: goleiro ? 0 : Number(j.estrelas) || 3,
+          goleiro,
+          apto: j.apto !== false,
+          timeId,
+        });
       }
+      return jogadores.get(id);
+    };
 
-      times.push({
+    const times = timesApi.map((t) => {
+      const linha = (t.jogadores || []).map((j) => incluir(j, false, t.id));
+      const gk = t.goleiro ? incluir(t.goleiro, true, t.id) : null;
+      return {
         id: t.id,
         nome: t.nome || "Time",
         cor: t.cor || "#1B5E20",
-        nomeManual: true,
-        pontos: t.pontos || 0,
-        vitorias: t.vitorias || 0,
-        empates: t.empates || 0,
-        derrotas: t.derrotas || 0,
-        golsPro: t.golsPro || 0,
-        golsContra: t.golsContra || 0,
-        jogadores: membros,
-        goleiro: gk ? { id: gk.id, nome: gk.nome, golsSofridos: gk.golsSofridos || 0 } : null,
-      });
-    }
+        nomeManual: t.nomeManual !== false,
+        jogadores: [...linha, ...(gk ? [gk] : [])].map((j) => ({ ...j })),
+        goleiro: gk ? { id: gk.id, nome: gk.nome, golsSofridos: 0 } : null,
+      };
+    });
+    // Quem ficou fora dos times também: sem eles o envio os apagaria da conta
+    cadastro.forEach((j) => incluir(j, !!j.goleiro, null));
 
-    gravar(
-      snapshotVazio({
-        peladaId: peladaId || null,
-        nome: nome || "Minha pelada",
-        quantidadeTimes: quantidadeTimes || Math.max(2, times.length),
-        status: times.length ? "EM_ANDAMENTO" : "AGUARDANDO",
-        jogadores,
-        times,
-        partida: null,
-        rodadasFinalizadas: [],
-      })
-    );
+    const goleirosPelada = [...jogadores.values()].filter((j) => j.goleiro).map((j) => ({ ...j }));
+    const converter = (p) => {
+      const lado = (time) => {
+        const t = times.find((x) => time?.id != null && String(x.id) === String(time.id));
+        if (!t) throw new Error(`Rodada ${p?.numeroRodada} sem os times`);
+        return { id: t.id, nome: t.nome, cor: t.cor, jogadores: t.jogadores.filter((j) => !j.goleiro) };
+      };
+      const timeA = lado(p.timeA);
+      const timeB = lado(p.timeB);
+      if (!Array.isArray(p.eventos)) throw new Error(`Rodada ${p.numeroRodada} sem os lances`);
+      p.eventos.forEach((e) => {
+        const conhecido = (id) => id == null || jogadores.has(String(id));
+        const doJogo = [timeA.id, timeB.id].some((id) => String(id) === String(e.timeId));
+        if (!doJogo || e.jogadorId == null || ![e.jogadorId, e.goleiroId, e.assistenciaId].every(conhecido)) {
+          throw new Error(`Rodada ${p.numeroRodada} com lance de outra versão da pelada`);
+        }
+      });
+      return {
+        id: p.id,
+        numeroRodada: p.numeroRodada,
+        status: p.status,
+        golsTimeA: Number(p.golsTimeA) || 0,
+        golsTimeB: Number(p.golsTimeB) || 0,
+        timeA,
+        timeB,
+        eventos: [...p.eventos].sort((x, y) => x.id - y.id).map((e) => ({ ...e, _local: true })),
+        goleirosPelada,
+        _local: true,
+      };
+    };
+    const rodadas = partidas.map(converter).sort((x, y) => (x.numeroRodada || 0) - (y.numeroRodada || 0));
+
+    // O servidor pode repetir a mesma observação a cada envio: importa uma só
+    const vistas = new Set();
+    const observacoesUnicas = observacoes.filter((o) => {
+      const chave = JSON.stringify([o.jogadorId ?? null, o.tipo, o.horario ?? null, o.texto]);
+      return !vistas.has(chave) && vistas.add(chave);
+    });
+
+    const s = snapshotVazio({
+      peladaId: pelada.id,
+      nome: pelada.nome || "Minha pelada",
+      criadaEm: pelada.criadaEm,
+      quantidadeTimes: pelada.quantidadeTimes || Math.max(2, times.length),
+      status: "EM_ANDAMENTO",
+      jogadores: [...jogadores.values()],
+      times,
+      partida: rodadas.find((p) => p.status === "EM_ANDAMENTO") || null,
+      rodadasFinalizadas: rodadas.filter((p) => p.status !== "EM_ANDAMENTO"),
+      observacoes: observacoesUnicas.map(({ id, jogadorId, jogadorNome, tipo, horario, texto }) => ({
+        id,
+        jogadorId,
+        jogadorNome,
+        tipo,
+        horario,
+        texto,
+      })),
+    });
+    // Pontos e gols saem das rodadas, como no resto do app
+    recalcularTimesDasRodadas(s);
+    return s;
+  }
+
+  /** Substitui o jogo desta conta neste celular pelo que está no servidor. */
+  function hidratarTimesDoServidor(dados) {
+    gravar(montarDoServidor(dados));
     return listarTimes();
+  }
+
+  /** Partida aberta sem os times não abre em tela nenhuma: sai do jogo e fica guardada. */
+  function isolarPartidaAberta() {
+    const s = ler();
+    if (!s?.partida) return true;
+    const conta = Cofre.conta();
+    const ok = Cofre.quarentenar(STORE_KEY, {
+      ruim: JSON.stringify(s.partida),
+      motivo: "partida-incompleta",
+      resto: JSON.stringify({ ...s, partida: null, cronometro: null }),
+      dono: conta,
+    });
+    if (ok && naoGravado?.chave === Cofre.chave(STORE_KEY, conta)) naoGravado = null;
+    return ok;
   }
 
   function limparPartidaAberta() {
@@ -894,9 +939,13 @@ const LocalJogo = (() => {
   function montarPayloadSync({ encerrar = true } = {}) {
     const s = ler();
     if (!s) throw new Error("Nada para sincronizar");
+    // Partida aberta não entra: só vai para a conta depois de finalizada
     const partidas = [...(s.rodadasFinalizadas || [])];
-    if (s.partida && s.partida.status === "EM_ANDAMENTO") {
-      // não inclui partida aberta sem finalizar
+    const semTimes = partidas.find((p) => p.timeA?.id == null || p.timeB?.id == null);
+    if (semTimes) {
+      throw new Error(
+        `A rodada ${semTimes.numeroRodada || ""} está sem os times. Cancele essa rodada em Corrigir partidas e marque de novo.`
+      );
     }
     return {
       encerrar: !!encerrar,
@@ -1316,7 +1365,9 @@ const LocalJogo = (() => {
     salvarPartida,
     atualizarPartida,
     salvarTimes,
+    montarDoServidor,
     hidratarTimesDoServidor,
+    isolarPartidaAberta,
     limpar,
     limparPartidaAberta,
     finalizarPartidaLocal,

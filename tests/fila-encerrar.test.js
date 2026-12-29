@@ -10,6 +10,7 @@ const item = (peladaId, extra = {}) => ({ peladaId, nome: `P${peladaId}`, ts: 1,
 function app(fila, opcoes = {}) {
   const t = carregarApp(opcoes);
   t.chamadas = [];
+  t.c.__ativa = {};
   t.c.__api = async (rota, id) => {
     t.chamadas.push(`${rota}:${id ?? ""}`);
     return (opcoes.servidor || (() => ({})))(rota, id, t);
@@ -19,6 +20,7 @@ function app(fila, opcoes = {}) {
     PeladaAPI.criar = (d, chave) => __api("criar", chave);
     PeladaAPI.salvarElenco = (l) => __api("elenco", l.length);
     PeladaAPI.buscar = (id) => __api("buscar", id);
+    PeladaAPI.ativa = async () => __ativa;
     PeladaAPI.listarElenco = async () => [];
     entrarNaHome = async () => {};
     carregarObservacoes = async () => {};
@@ -105,10 +107,84 @@ test("sem espaço para a quarentena: item ruim continua na fila e novo item não
   assert.equal(t.storage.getItem(`${FILA}_u_1`), antes);
 });
 
-test("recusa 404 adia o item sem perder nem travar", async () => {
+test("404 vai para a quarentena, não trava a fila e não cria nada sozinho", async () => {
   const t = app([item(7), item(8)], { servidor: (_r, id) => (id === 7 ? recusar(404) : {}) });
   await t.r("sincronizarEncerrarPendente()");
+  assert.deepEqual(t.chamadas, ["sync:7", "sync:8"]);
+  assert.equal(t.fila().length, 0);
+  assert.equal(t.quarentena()[0].motivo, "sem-pelada");
+  assert.deepEqual(JSON.parse(t.quarentena()[0].conteudo), [item(7)].map((x) => ({ ...x })));
+});
+
+test("404 sem espaço para a cópia: o item continua na fila", async () => {
+  const t = app([item(7)], { servidor: () => recusar(404) });
+  t.storage.cota = t.storage.uso();
+  await t.r("sincronizarEncerrarPendente()");
   assert.deepEqual(t.fila().map((x) => x.peladaId), [7]);
+  assert.equal(t.quarentena().length, 0);
+});
+
+test("404: jogo finalizado que ficou no celular não volta como aberto", async () => {
+  const t = app([item(7, { peladaIdLocal: 7 })], { servidor: () => recusar(404) });
+  comJogo(t);
+  await t.r("sincronizarEncerrarPendente()");
+  assert.equal(t.r("LocalJogo.temJogoLocal()"), true);
+  assert.equal(t.r("jogoLocalAberto()"), null);
+});
+
+/** Pelada 7 sumiu da conta; a nova é a 50. */
+const semPelada7 = (rota, id) => (rota === "criar" ? { id: 50 } : id === 7 ? recusar(404) : {});
+
+test("recriar súmula só com confirmação; depois ela chega à pelada nova", async () => {
+  const t = app([item(7)], { servidor: semPelada7 });
+  await t.r("sincronizarEncerrarPendente()");
+  t.chamadas.length = 0;
+
+  t.c.resposta = false;
+  await t.r("recriarSumulas()");
+  assert.deepEqual(t.chamadas, []);
+  assert.equal(t.quarentena().length, 1);
+
+  t.c.resposta = true;
+  await t.r("recriarSumulas()");
+  assert.equal(t.quarentena().length, 0);
+  assert.equal(t.fila()[0].peladaIdLocal, 7);
+  await t.r("sincronizarEncerrarPendente()");
+  assert.equal(t.chamadas.at(-1), "sync:50");
+  assert.equal(t.fila().length, 0);
+});
+
+test("recriar súmula: resposta perdida repete com a mesma chave", async () => {
+  let vez = 0;
+  const t = app([item(7)], {
+    servidor: (rota, id) => (rota === "criar" && ++vez === 1 ? recusar(undefined) : semPelada7(rota, id)),
+  });
+  await t.r("sincronizarEncerrarPendente()");
+  await assert.rejects(t.r("recriarSumulas()"));
+  assert.equal(t.quarentena().length, 1);
+  // A primeira tentativa criou a pelada: ela aparece como ativa e não pode bloquear a repetição
+  t.c.__ativa = { id: 50, status: "AGUARDANDO" };
+  await t.r("recriarSumulas()");
+  const criar = t.chamadas.filter((x) => x.startsWith("criar"));
+  assert.equal(criar.length, 2);
+  assert.equal(criar[0], criar[1]);
+});
+
+test("recriar súmula: pelada que voltou a responder é reenviada, sem criar outra", async () => {
+  const t = app([item(7)], { servidor: (rota) => (rota === "sync" ? recusar(404) : {}) });
+  await t.r("sincronizarEncerrarPendente()");
+  await t.r("recriarSumulas()");
+  assert.equal(t.chamadas.some((x) => x.startsWith("criar")), false);
+  assert.deepEqual(t.fila().map((x) => x.peladaId), [7]);
+});
+
+test("recriar súmula é recusado com outra pelada aberta (o servidor fecharia o rascunho)", async () => {
+  const t = app([item(7)], { servidor: semPelada7 });
+  await t.r("sincronizarEncerrarPendente()");
+  t.c.__ativa = { id: 9, status: "AGUARDANDO" };
+  await assert.rejects(t.r("recriarSumulas()"), /em aberto/);
+  assert.equal(t.chamadas.some((x) => x.startsWith("criar")), false);
+  assert.equal(t.quarentena().length, 1);
 });
 
 test("finalizada de novo durante o envio: a súmula nova não é apagada", async () => {

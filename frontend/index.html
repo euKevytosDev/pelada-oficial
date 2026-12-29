@@ -80,6 +80,11 @@
         <button type="button" class="nav-home-btn" data-nav="tela-elenco">Elenco</button>
       </nav>
 
+      <div id="faixa-envio" class="card-form oculto" role="status">
+        <p id="txt-faixa-envio" style="margin:0 0 12px;color:var(--texto);font-weight:700"></p>
+        <button type="button" class="btn btn-secundario btn-block" id="btn-reenviar-jogo">Reenviar agora</button>
+      </div>
+
       <section class="tela ativa" id="tela-auth">
         <div class="hero-copy">
           <p>Entre na sua conta para não perder a pelada no meio do jogo.</p>
@@ -161,6 +166,7 @@
         <div id="box-armazenamento" class="card-form aviso-sumula-pendente oculto" role="status">
           <p class="aviso-sumula-titulo">Atenção aos dados deste celular</p>
           <p class="dica" id="txt-armazenamento"></p>
+          <button type="button" class="btn btn-principal btn-block oculto" id="btn-recriar-sumula" style="margin-bottom:8px">Recriar súmula</button>
           <div class="aviso-sumula-acoes" id="acoes-quarentena">
             <button type="button" class="btn btn-secundario" id="btn-descartar-quarentena">Apagar cópia</button>
             <button type="button" class="btn btn-principal" id="btn-copiar-quarentena">Copiar para o suporte</button>
@@ -751,11 +757,11 @@
   </div>
 
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="js/api.js?v=20261229b"></script>
+  <script src="js/api.js?v=20261229c"></script>
   <script src="js/config.js?v=20261028g"></script>
   <script src="js/play-billing.js?v=20260915d"></script>
   <script src="js/plano.js?v=20260915j"></script>
-  <script src="js/local-jogo.js?v=20261229b"></script>
+  <script src="js/local-jogo.js?v=20261229c"></script>
   <script src="js/premio-fotos.js?v=20261013a"></script>
   <script src="js/pdf-download.js?v=20261028f"></script>
   <script src="js/resumo.js?v=20261117b"></script>
@@ -763,7 +769,7 @@
   <script src="js/sumula-manual.js?v=20261019a"></script>
   <script src="js/penaltis.js?v=20261006b"></script>
   <script src="js/celebracao.js?v=20261203b"></script>
-  <script src="js/app.js?v=20261229b"></script>
+  <script src="js/app.js?v=20261229c"></script>
 </body>
 
 </html>
