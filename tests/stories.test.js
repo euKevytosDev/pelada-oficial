@@ -68,3 +68,46 @@ test("stories: prêmio vazio aparece como travessão", () => {
   assert.equal(d.goleiro, "—");
   assert.equal(d.pelada, "Pelada");
 });
+
+test("stories: categorias sem dado ficam de fora do seletor", () => {
+  const c = stories();
+  c.__resumo = {
+    pelada: { nome: "Terça" },
+    premios: {
+      campeao: { nome: "Azul", detalhe: "7 pts" },
+      artilheiro: { nome: "Ana", detalhe: "gol 4" },
+    },
+  };
+  const cats = rodar(c, "StoriesPelada.categoriasDisponiveis(__resumo).map((c) => c.id)");
+  assert.deepEqual([...cats], ["geral", "artilheiro", "campeao"]);
+});
+
+test("stories: destaque individual lê nome, métrica, pelada e organizador", () => {
+  const c = stories();
+  rodar(c, "function getUsuario() { return { nome: 'Rafa' }; }");
+  c.__resumo = {
+    pelada: { nome: "Terça" },
+    premios: {
+      campeao: { nome: "Azul", detalhe: "7 pts" },
+      artilheiro: { nome: "Ana", detalhe: "gol 4" },
+      craque: { nome: "Bia", detalhe: "12 pts" },
+      garcom: { nome: "Caio", detalhe: "ass 3" },
+      luvaDeOuro: { nome: "Gil", detalhe: "sofr 2" },
+    },
+  };
+  const art = rodar(c, "StoriesPelada.dadosDoDestaque(__resumo, 'artilheiro')");
+  assert.equal(art.titulo, "Artilheiro");
+  assert.equal(art.nome, "Ana");
+  assert.equal(art.detalhe, "4 gols");
+  assert.equal(art.pelada, "Terça");
+  assert.equal(art.organizador, "Rafa");
+  const craque = rodar(c, "StoriesPelada.dadosDoDestaque(__resumo, 'craque')");
+  assert.equal(craque.nome, "Bia");
+  assert.equal(craque.detalhe, "12 pts");
+  const luva = rodar(c, "StoriesPelada.dadosDoDestaque(__resumo, 'luva')");
+  assert.equal(luva.titulo, "Luva de Ouro");
+  assert.equal(luva.detalhe, "2 sofridos");
+  const camp = rodar(c, "StoriesPelada.dadosDoDestaque(__resumo, 'campeao')");
+  assert.equal(camp.nome, "Azul");
+  assert.equal(camp.detalhe, "7 pts");
+});

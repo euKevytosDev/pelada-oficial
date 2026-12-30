@@ -15,8 +15,19 @@ const StoriesPelada = (() => {
   const VERDE = "#1faa6c";
   const VERDE_SUAVE = "rgba(31, 170, 108, 0.55)";
 
+  const CATEGORIAS = [
+    { id: "geral", titulo: "Resumo Geral", fotoKey: null },
+    { id: "artilheiro", titulo: "Artilheiro", fotoKey: "artilheiro" },
+    { id: "craque", titulo: "Craque", fotoKey: "craque" },
+    { id: "garcom", titulo: "Garçom", fotoKey: "garcom" },
+    { id: "luva", titulo: "Luva de Ouro", fotoKey: "luvaDeOuro" },
+    { id: "campeao", titulo: "Time Campeão", fotoKey: "campeao" },
+  ];
+
   let arteAtual = null;
   let previewUrl = null;
+  let resumoAtual = null;
+  let categoriaAtual = "geral";
 
   function nomePremio(premio) {
     const nome = String(premio?.nome || "").trim();
@@ -42,11 +53,98 @@ const StoriesPelada = (() => {
       const ass = n(/(\d+)\s*assist/i) ?? n(/^ass\s*(\d+)/i);
       if (ass != null) return ass === 1 ? "1 assistência" : `${ass} assistências`;
     }
-    if (tipo === "goleiro") {
+    if (tipo === "goleiro" || tipo === "luva") {
       const sofr = n(/(\d+)\s*sofr/i) ?? n(/^sofr\s*(\d+)/i);
       if (sofr != null) return sofr === 1 ? "1 sofrido" : `${sofr} sofridos`;
     }
+    if (tipo === "craque") {
+      const pts = n(/(-?\d+)\s*pt/i);
+      if (pts != null) return pts === 1 || pts === -1 ? `${pts} pt` : `${pts} pts`;
+    }
+    if (tipo === "campeao") {
+      const pts = n(/(\d+)\s*pt/i);
+      if (pts != null) return pts === 1 ? "1 pt" : `${pts} pts`;
+    }
     return raw;
+  }
+
+  function nomeOrganizador() {
+    try {
+      const u = typeof getUsuario === "function" ? getUsuario() : null;
+      return String(u?.nome || "").trim();
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function premioDaCategoria(resumo, id) {
+    const premios = resumo?.premios || {};
+    if (id === "artilheiro") return premios.artilheiro || premios.bolaDeOuro || null;
+    if (id === "craque") return premios.craque || null;
+    if (id === "garcom") return premios.garcom || null;
+    if (id === "luva") {
+      return typeof luvaDeOuroExibicao === "function" ? luvaDeOuroExibicao(premios) : premios.luvaDeOuro;
+    }
+    if (id === "campeao") {
+      const nome =
+        typeof nomeTimeCampeaoResumo === "function"
+          ? nomeTimeCampeaoResumo(resumo)
+          : premios.campeao?.nome;
+      if (!nome) return null;
+      return { ...(premios.campeao || {}), nome: String(nome).trim() };
+    }
+    return null;
+  }
+
+  function temDadoCategoria(resumo, id) {
+    if (id === "geral") return true;
+    const premio = premioDaCategoria(resumo, id);
+    const nome = String(premio?.nome || "").trim();
+    return !!nome && nome !== "—";
+  }
+
+  function categoriasDisponiveis(resumo) {
+    return CATEGORIAS.filter((c) => temDadoCategoria(resumo, c.id)).map((c) => {
+      if (c.id === "geral") {
+        return { ...c, nome: "Campeão, prêmios e a foto da partida" };
+      }
+      const premio = premioDaCategoria(resumo, c.id);
+      return { ...c, nome: String(premio?.nome || "").trim() };
+    });
+  }
+
+  function fotoDaCategoria(id) {
+    const cat = CATEGORIAS.find((c) => c.id === id);
+    if (!cat?.fotoKey) return null;
+    if (typeof FotosPremios === "undefined" || typeof FotosPremios.get !== "function") return null;
+    return FotosPremios.get(cat.fotoKey) || null;
+  }
+
+  function dadosDoDestaque(resumo, id) {
+    const base = dadosDoResumo(resumo);
+    const cat = CATEGORIAS.find((c) => c.id === id) || CATEGORIAS[0];
+    const premio = premioDaCategoria(resumo, cat.id);
+    const tipoDetalhe = cat.id === "luva" ? "luva" : cat.id;
+    let detalhe = detalheStories(tipoDetalhe, detalhePremio(premio));
+    if (cat.id === "craque" && typeof statsJogadorNoResumo === "function") {
+      const nomeJogador = (premio?.nomes && premio.nomes[0]) || premio?.nome;
+      const stats = statsJogadorNoResumo(resumo, nomeJogador);
+      const partes = [];
+      if (detalhe) partes.push(detalhe);
+      else if (stats?.pts != null) partes.push(stats.pts === 1 ? "1 pt" : `${stats.pts} pts`);
+      if (stats?.gols) partes.push(stats.gols === 1 ? "1 gol" : `${stats.gols} gols`);
+      if (stats?.ass) partes.push(stats.ass === 1 ? "1 assistência" : `${stats.ass} assistências`);
+      if (partes.length) detalhe = partes.join(" · ");
+    }
+    return {
+      ...base,
+      categoria: cat.id,
+      titulo: cat.titulo,
+      nome: String(premio?.nome || "").trim() || "—",
+      detalhe,
+      organizador: nomeOrganizador(),
+      foto: fotoDaCategoria(cat.id),
+    };
   }
 
   function dadosDoResumo(resumo) {
@@ -71,6 +169,7 @@ const StoriesPelada = (() => {
       detalheGarcom: detalheStories("garcom", detalhePremio(premios.garcom)),
       goleiro: nomePremio(goleiro),
       detalheGoleiro: detalheStories("goleiro", detalhePremio(goleiro)),
+      organizador: nomeOrganizador(),
     };
   }
 
@@ -287,6 +386,71 @@ const StoriesPelada = (() => {
     marca(ctx, LARGURA, BASE_MARCA, 36);
   }
 
+  function fundoSemFoto(ctx) {
+    const g = ctx.createLinearGradient(0, 0, 0, ALTURA);
+    g.addColorStop(0, "#0b3d2e");
+    g.addColorStop(0.42, "#146b4a");
+    g.addColorStop(1, "#071a14");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, LARGURA, ALTURA);
+    ctx.save();
+    ctx.globalAlpha = 0.12;
+    ctx.fillStyle = "#d8f5e7";
+    ctx.beginPath();
+    ctx.arc(LARGURA / 2, 760, 280, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function desenharDestaque(ctx, img, destaque) {
+    if (img) desenharCover(ctx, img, 0, 0, LARGURA, ALTURA);
+    else fundoSemFoto(ctx);
+    faixa(ctx, LARGURA, 0, 520, "rgba(7, 26, 20, 0.8)", "rgba(7, 26, 20, 0)");
+    faixa(ctx, LARGURA, 1120, 800, "rgba(7, 26, 20, 0)", "rgba(7, 26, 20, 0.94)");
+    moldura(ctx, 28, 28, LARGURA - 56, ALTURA - 56, 36);
+
+    const meio = LARGURA / 2;
+    const maxNome = LARGURA - 160;
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.fillStyle = "rgba(245, 197, 24, 0.92)";
+    ctx.font = "700 26px 'Barlow Condensed', sans-serif";
+    ctx.fillText("REI DA PELADA", meio, TOPO);
+    ctx.fillStyle = "#f5c518";
+    ctx.font = "700 36px 'Barlow Condensed', sans-serif";
+    ctx.fillText(String(destaque.titulo || "").toUpperCase(), meio, TOPO + 52);
+    ctx.fillStyle = "#ffffff";
+    const nome = String(destaque.nome || "—").toUpperCase();
+    fonteQueCabe(ctx, nome, maxNome, "700", "'Barlow Condensed', sans-serif", 92, 40);
+    ctx.fillText(cortarTexto(ctx, nome, maxNome), meio, TOPO + 148);
+    ctx.strokeStyle = "rgba(245, 197, 24, 0.85)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(meio - 86, TOPO + 172);
+    ctx.lineTo(meio + 86, TOPO + 172);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.save();
+    ctx.textAlign = "center";
+    if (destaque.detalhe) {
+      ctx.fillStyle = "#ffffff";
+      fonteQueCabe(ctx, destaque.detalhe, maxNome, "700", "'DM Sans', sans-serif", 44, 26);
+      ctx.fillText(cortarTexto(ctx, destaque.detalhe, maxNome), meio, 1528);
+    }
+    ctx.fillStyle = "rgba(232, 255, 241, 0.92)";
+    ctx.font = "500 30px 'DM Sans', sans-serif";
+    const linhaPelada = [destaque.pelada, destaque.data].filter(Boolean).join("  ·  ");
+    ctx.fillText(cortarTexto(ctx, linhaPelada, maxNome), meio, destaque.detalhe ? 1584 : 1548);
+    if (destaque.organizador) {
+      ctx.fillStyle = "rgba(216, 245, 231, 0.88)";
+      ctx.font = "500 26px 'DM Sans', sans-serif";
+      ctx.fillText(cortarTexto(ctx, `Organizador: ${destaque.organizador}`, maxNome), meio, 1636);
+    }
+    ctx.restore();
+    marca(ctx, LARGURA, BASE_MARCA, 36);
+  }
+
   function desenharHorizontal(ctx, img, dados) {
     desenharCover(ctx, img, 0, 0, LARGURA_H, ALTURA_H);
     faixa(ctx, LARGURA_H, 0, 280, "rgba(7, 26, 20, 0.78)", "rgba(7, 26, 20, 0)");
@@ -320,6 +484,22 @@ const StoriesPelada = (() => {
     return canvas;
   }
 
+  async function montarArteDestaque(img, resumo, categoria) {
+    if (document.fonts?.ready) await document.fonts.ready;
+    const escala = img
+      ? Math.min(2, Math.max(1, Math.max(img.width / LARGURA, img.height / ALTURA, 1)))
+      : 1;
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(LARGURA * escala);
+    canvas.height = Math.round(ALTURA * escala);
+    const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.scale(canvas.width / LARGURA, canvas.height / ALTURA);
+    desenharDestaque(ctx, img, dadosDoDestaque(resumo, categoria));
+    return canvas;
+  }
+
   function canvasParaBlob(canvas) {
     return new Promise((resolve, reject) => {
       canvas.toBlob(
@@ -330,13 +510,15 @@ const StoriesPelada = (() => {
     });
   }
 
-  function nomeArquivo(resumo) {
+  function nomeArquivo(resumo, categoria) {
     const base = String(resumo?.pelada?.nome || "Pelada")
       .trim()
       .replace(/[\\/:*?"<>|]+/g, "-")
       .replace(/\s+/g, " ")
       .trim();
-    return `Stories ${base || "Pelada"}.jpg`;
+    const cat = CATEGORIAS.find((c) => c.id === categoria);
+    const sufixo = cat && cat.id !== "geral" ? ` - ${cat.titulo}` : "";
+    return `Stories ${base || "Pelada"}${sufixo}.jpg`;
   }
 
   async function compartilharBlob(blob, nome) {
@@ -401,6 +583,20 @@ const StoriesPelada = (() => {
     document.getElementById("modal-stories")?.classList.add("oculto");
   }
 
+  async function publicarCanvas(canvas, resumo, categoria) {
+    const blob = await canvasParaBlob(canvas);
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = URL.createObjectURL(blob);
+    arteAtual = { blob, nome: nomeArquivo(resumo, categoria), dataUrl: previewUrl, categoria };
+    const titulo = document.getElementById("stories-titulo");
+    if (titulo) {
+      const cat = CATEGORIAS.find((c) => c.id === categoria);
+      titulo.textContent = cat && cat.id !== "geral" ? cat.titulo : "Stories da partida";
+    }
+    abrirPreview(previewUrl, canvas.width > canvas.height);
+    return arteAtual;
+  }
+
   async function gerarComArquivo(file, resumo) {
     if (!file) return null;
     if (!file.type.startsWith("image/")) {
@@ -409,12 +605,72 @@ const StoriesPelada = (() => {
     }
     const img = await carregarArquivo(file);
     const canvas = await montarArte(img, resumo);
-    const blob = await canvasParaBlob(canvas);
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
-    previewUrl = URL.createObjectURL(blob);
-    arteAtual = { blob, nome: nomeArquivo(resumo), dataUrl: previewUrl };
-    abrirPreview(previewUrl, canvas.width > canvas.height);
-    return arteAtual;
+    return publicarCanvas(canvas, resumo, "geral");
+  }
+
+  async function gerarDestaqueComImagem(img, resumo, categoria) {
+    const canvas = await montarArteDestaque(img, resumo, categoria);
+    return publicarCanvas(canvas, resumo, categoria);
+  }
+
+  async function gerarDestaque(resumo, categoria, file) {
+    if (file) {
+      if (!file.type.startsWith("image/")) {
+        toast("Escolha uma imagem");
+        return null;
+      }
+      const img = await carregarArquivo(file);
+      return gerarDestaqueComImagem(img, resumo, categoria);
+    }
+    const src = fotoDaCategoria(categoria);
+    if (src) {
+      const img = await carregarImagem(src);
+      return gerarDestaqueComImagem(img, resumo, categoria);
+    }
+    return gerarDestaqueComImagem(null, resumo, categoria);
+  }
+
+  function fecharEscolha() {
+    document.getElementById("modal-stories-tipo")?.classList.add("oculto");
+  }
+
+  function abrirEscolha(resumo) {
+    const modal = document.getElementById("modal-stories-tipo");
+    const lista = document.getElementById("stories-tipos");
+    if (!modal || !lista) {
+      return iniciarGeral(resumo);
+    }
+    const cats = categoriasDisponiveis(resumo);
+    lista.innerHTML = cats
+      .map((c) => {
+        const temFoto = c.id !== "geral" && !!fotoDaCategoria(c.id);
+        const dica = c.id === "geral" ? c.nome : `${c.nome}${temFoto ? "" : " · sem foto"}`;
+        const seguro = (t) =>
+          String(t || "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/"/g, "&quot;");
+        return `<button type="button" class="stories-tipo" data-stories-tipo="${c.id}">
+          <strong>${seguro(c.titulo)}</strong>
+          <span>${seguro(dica)}</span>
+        </button>`;
+      })
+      .join("");
+    modal.classList.remove("oculto");
+  }
+
+  async function iniciarGeral(resumo) {
+    const file = await escolherArquivo();
+    if (!file) return;
+    const gerar = () => gerarComArquivo(file, resumo);
+    if (typeof comLoading === "function") await comLoading(gerar, "Montando o stories...");
+    else await gerar();
+  }
+
+  async function iniciarDestaque(resumo, categoria) {
+    const gerar = () => gerarDestaque(resumo, categoria);
+    if (typeof comLoading === "function") await comLoading(gerar, "Montando o stories...");
+    else await gerar();
   }
 
   async function iniciar(resumo) {
@@ -422,9 +678,35 @@ const StoriesPelada = (() => {
       toast("A súmula ainda não está pronta");
       return;
     }
+    resumoAtual = resumo;
+    abrirEscolha(resumo);
+  }
+
+  async function escolherCategoria(id) {
+    fecharEscolha();
+    const resumo = resumoAtual || (typeof estado !== "undefined" ? estado.resumoAtual : null);
+    if (!resumo) {
+      toast("A súmula ainda não está pronta");
+      return;
+    }
+    categoriaAtual = id || "geral";
+    if (categoriaAtual === "geral") await iniciarGeral(resumo);
+    else await iniciarDestaque(resumo, categoriaAtual);
+  }
+
+  async function trocarFotoAtual() {
+    fecharPreview();
+    const resumo = resumoAtual || (typeof estado !== "undefined" ? estado.resumoAtual : null);
+    if (!resumo) return;
     const file = await escolherArquivo();
-    if (!file) return;
-    const gerar = () => gerarComArquivo(file, resumo);
+    if (!file) {
+      if (arteAtual) abrirPreview(arteAtual.dataUrl, false);
+      return;
+    }
+    const gerar =
+      categoriaAtual === "geral"
+        ? () => gerarComArquivo(file, resumo)
+        : () => gerarDestaque(resumo, categoriaAtual, file);
     if (typeof comLoading === "function") await comLoading(gerar, "Montando o stories...");
     else await gerar();
   }
@@ -452,28 +734,44 @@ const StoriesPelada = (() => {
       }
     });
     document.getElementById("btn-stories-trocar")?.addEventListener("click", async () => {
-      fecharPreview();
       try {
-        await iniciar(typeof estado !== "undefined" ? estado.resumoAtual : null);
+        await trocarFotoAtual();
       } catch (err) {
         toast(err.message || "Não foi possível montar o stories");
       }
     });
     document.getElementById("btn-stories-fechar")?.addEventListener("click", fecharPreview);
     document.getElementById("modal-stories-fundo")?.addEventListener("click", fecharPreview);
+    document.getElementById("stories-tipos")?.addEventListener("click", async (e) => {
+      const btn = e.target.closest("[data-stories-tipo]");
+      if (!btn) return;
+      try {
+        await escolherCategoria(btn.dataset.storiesTipo);
+      } catch (err) {
+        toast(err.message || "Não foi possível montar o stories");
+      }
+    });
+    document.getElementById("btn-stories-tipo-fechar")?.addEventListener("click", fecharEscolha);
+    document.getElementById("modal-stories-tipo-fundo")?.addEventListener("click", fecharEscolha);
   }
 
   return {
     dadosDoResumo,
+    dadosDoDestaque,
+    categoriasDisponiveis,
+    fotoDaCategoria,
     fotoEhHorizontal,
     tamanhoDaArte,
     montarArte,
+    montarArteDestaque,
     gerarComArquivo,
+    gerarDestaque,
     iniciar,
     ligar,
     escalaDaFoto,
     MARCA,
     QUALIDADE,
+    CATEGORIAS,
   };
 })();
 
