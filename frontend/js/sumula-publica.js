@@ -256,17 +256,29 @@ const SumulaPublica = (() => {
   function htmlBloqueioSuave() {
     return `
       <section class="sp-bloco sp-bloqueio" id="sp-bloqueio">
-        <h3>No app fica completo</h3>
-        <p class="sp-ajuda">A leitura desta súmula e o Story simples continuam livres. Histórico, estatísticas, favoritos e gestão da pelada abrem no Rei da Pelada.</p>
+        <div class="sp-app-cabeca">
+          <div class="sp-app-linha">
+            <img class="sp-app-icone" src="icone-app.png" width="72" height="72" alt="Ícone do Rei da Pelada" />
+            <div>
+              <p class="sp-app-selo">Google Play</p>
+              <h3>No app fica completo</h3>
+              <p class="sp-app-nome">Rei da Pelada</p>
+            </div>
+          </div>
+          <p class="sp-ajuda">A leitura desta súmula e o Story simples continuam livres. Histórico, estatísticas, favoritos e gestão da pelada abrem no Rei da Pelada.</p>
+        </div>
         <div class="sp-bloqueios">
           ${BLOQUEIOS.map(
-            (b) => `<article class="sp-lock" data-bloqueio="${b.id}">
+            (b, i) => `<article class="sp-lock" data-bloqueio="${b.id}" style="--i:${i}">
               <p>${escapar(b.titulo)}</p>
               <span>${escapar(b.texto)}</span>
-              <a class="sp-cta" href="${APP_PLAY}" rel="noopener">Abrir no Google Play</a>
             </article>`
           ).join("")}
         </div>
+        <a class="sp-cta sp-cta-play" href="${APP_PLAY}" rel="noopener">
+          <img src="icone-app.png" width="28" height="28" alt="" />
+          Abrir no Google Play
+        </a>
       </section>`;
   }
 

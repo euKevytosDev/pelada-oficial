@@ -248,7 +248,10 @@ test("súmula pública: bloqueio suave aponta o Google Play e mantém leitura e 
   assert.match(html, /Favoritos/);
   assert.match(html, /Gestão de pelada/);
   assert.match(html, /Abrir no Google Play/);
+  assert.match(html, /icone-app\.png/);
+  assert.match(html, /Ícone do Rei da Pelada/);
   assert.match(html, /play\.google\.com\/store\/apps\/details\?id=com\.rkds\.reidapelada/);
+  assert.equal((html.match(/Abrir no Google Play/g) || []).length, 1);
   assert.match(html, /Placar/);
   assert.match(html, /Rodadas/);
   assert.match(html, /Destaques/);
