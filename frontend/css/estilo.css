@@ -4098,9 +4098,9 @@ html[data-theme="dark"] .partida-lances {
 }
 
 .pen-bola-svg-gol {
-  width: 26px;
-  height: 26px;
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.25));
+  width: 34px;
+  height: 34px;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
 }
 
 .pen-bola-svg-hero,
@@ -4119,7 +4119,7 @@ html[data-theme="dark"] .partida-lances {
   height: 18px;
 }
 
-.pen-bola.pen-marca-flash {
+.pen-quadro .pen-bola.pen-marca-flash {
   animation: pen-bola-flash 0.32s ease-out;
 }
 
@@ -4136,7 +4136,7 @@ html[data-theme="dark"] .partida-lances {
 
 @media (prefers-reduced-motion: reduce) {
   .pen-bola-svg-cabeca,
-  .pen-bola.pen-marca-flash {
+  .pen-quadro .pen-bola.pen-marca-flash {
     animation: none;
   }
 }
@@ -4282,7 +4282,7 @@ html[data-theme="dark"] .partida-lances {
   gap: 6px;
 }
 
-.pen-bola {
+.pen-quadro .pen-bola {
   width: 48px;
   height: 48px;
   border-radius: 50%;
@@ -4297,37 +4297,38 @@ html[data-theme="dark"] .partida-lances {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   transition: transform 0.15s ease, box-shadow 0.2s ease, background 0.2s ease;
 }
 
-.pen-bola:not(:disabled):active {
+.pen-quadro .pen-bola:not(:disabled):active {
   transform: scale(0.92);
 }
 
-.pen-bola:disabled {
+.pen-quadro .pen-bola:disabled {
   opacity: 0.85;
   cursor: default;
 }
 
-.pen-bola.pen-ok {
-  background: linear-gradient(160deg, #2ecc87, #1faa6c);
-  border-color: #b8f0d3;
-  color: #fff;
-  box-shadow: 0 0 0 3px rgba(31, 170, 108, 0.4), 0 6px 14px rgba(0, 0, 0, 0.2);
+.pen-quadro .pen-bola.pen-ok {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: transparent;
 }
 
-.pen-bola.pen-erro {
+.pen-quadro .pen-bola.pen-erro {
   background: linear-gradient(160deg, #ef5350, #d62828);
   border-color: #ffb4b4;
   color: #fff;
   box-shadow: 0 0 0 3px rgba(214, 40, 40, 0.35), 0 6px 14px rgba(0, 0, 0, 0.2);
 }
 
-.pen-bola.pen-vazio {
+.pen-quadro .pen-bola.pen-vazio {
   color: transparent;
 }
 
-.pen-bola.pen-vazio:not(:disabled):hover {
+.pen-quadro .pen-bola.pen-vazio:not(:disabled):hover {
   background: rgba(255, 255, 255, 0.2);
   border-color: rgba(255, 255, 255, 0.7);
 }
@@ -4617,7 +4618,7 @@ html[data-theme="dark"] .partida-lances {
   line-height: 1;
 }
 
-.pen-bola {
+.pen-kick-marca .pen-bola {
   display: block;
   width: 14px;
   height: 14px;
@@ -4675,7 +4676,7 @@ html[data-theme="dark"] .partida-lances {
   justify-content: stretch;
 }
 
-.pdf-export .pen-bola {
+.pdf-export .pen-kick-marca .pen-bola {
   width: 12px;
   height: 12px;
 }
