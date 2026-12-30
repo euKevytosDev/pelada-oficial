@@ -123,6 +123,21 @@ html, body {
 .sp-rodada span { color: #4b6359; font-size: 13px; }
 .sp-rodada ul { margin: 8px 0 0; padding-left: 18px; }
 
+.sp-bloqueios { display: grid; gap: 10px; }
+.sp-lock {
+  padding: 12px;
+  border-radius: 16px;
+  background: #f4f7f5;
+  border: 1px dashed rgba(11, 61, 46, 0.22);
+}
+.sp-lock p {
+  margin: 0;
+  font: 700 18px/1.1 var(--fonte-titulo);
+  color: var(--verde-campo);
+}
+.sp-lock span { display: block; margin: 6px 0 10px; color: #4b6359; font-size: 14px; }
+.sp-lock .sp-cta { width: 100%; }
+
 .sp-acoes { display: grid; gap: 10px; }
 .sp-cta, .sp-foto-btn, .sp-cat {
   display: inline-flex;

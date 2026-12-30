@@ -109,3 +109,27 @@ test("súmula pública: PDF aparece só quando o payload traz o arquivo", () => 
   const html = rodar(c, "SumulaPublica.htmlLeitura(__snap)");
   assert.match(html, /Abrir PDF da súmula/);
 });
+
+test("súmula pública: bloqueio suave aponta o Google Play e mantém leitura e Story", () => {
+  const c = pagina();
+  c.__snap = rodar(c, `SumulaPublica.parseSnapshot(${JSON.stringify(SNAPSHOT)})`);
+  const html = rodar(c, "SumulaPublica.htmlLeitura(__snap)");
+  const ids = rodar(c, "SumulaPublica.BLOQUEIOS.map((b) => b.id).join(',')");
+  assert.equal(ids, "historico,estatisticas,favoritos,gestao");
+  assert.match(html, /data-bloqueio="historico"/);
+  assert.match(html, /data-bloqueio="estatisticas"/);
+  assert.match(html, /data-bloqueio="favoritos"/);
+  assert.match(html, /data-bloqueio="gestao"/);
+  assert.match(html, /Histórico/);
+  assert.match(html, /Estatísticas completas/);
+  assert.match(html, /Favoritos/);
+  assert.match(html, /Gestão de pelada/);
+  assert.match(html, /Abrir no Google Play/);
+  assert.match(html, /play\.google\.com\/store\/apps\/details\?id=com\.rkds\.reidapelada/);
+  assert.match(html, /Placar/);
+  assert.match(html, /Rodadas/);
+  assert.match(html, /Destaques/);
+  assert.match(html, /Story 9:16/);
+  assert.match(html, /id="sp-estudio"/);
+  assert.match(html, /Salvar PNG 9:16/);
+});

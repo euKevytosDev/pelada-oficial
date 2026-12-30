@@ -4,6 +4,9 @@
  */
 const CompartilharSumula = (() => {
   const CHAVE = "pelada_sumula_publica";
+  const APP_PLAY = "https://play.google.com/store/apps/details?id=com.rkds.reidapelada";
+  const APP_SCHEME = "reidapelada";
+  const TOKEN_RE = /^[A-Za-z0-9_-]{16,32}$/;
 
   function chaveLocal(peladaId, usuarioId) {
     const uid = usuarioId != null ? String(usuarioId) : "anon";
@@ -62,20 +65,87 @@ const CompartilharSumula = (() => {
     ].filter((d) => d.nome);
   }
 
-  function mensagemGeral(resumo, url) {
+  function tokenDoDeepLink(url) {
+    const bruto = String(url || "").trim();
+    if (!bruto) return "";
+    try {
+      const u = new URL(bruto, "https://eukevytosdev.github.io/pelada-oficial/");
+      const query = String(u.searchParams.get("token") || u.searchParams.get("sumula") || "").trim();
+      if (TOKEN_RE.test(query)) return query;
+      const hash = String(u.hash || "");
+      const doHash = hash.match(/#\/sumula\/([A-Za-z0-9_-]{16,32})/);
+      if (doHash) return doHash[1];
+      if (u.protocol === `${APP_SCHEME}:`) {
+        const partes = [u.hostname, ...String(u.pathname || "").split("/")].filter(Boolean);
+        const token = partes[0] === "sumula" ? partes[1] : partes[0];
+        if (TOKEN_RE.test(String(token || ""))) return token;
+      }
+      const path = String(u.pathname || "");
+      const noPath = path.match(/\/sumula\/([A-Za-z0-9_-]{16,32})/);
+      if (noPath) return noPath[1];
+    } catch (_) {
+      const m = bruto.match(/([A-Za-z0-9_-]{16,32})/);
+      return m && TOKEN_RE.test(m[1]) ? m[1] : "";
+    }
+    return "";
+  }
+
+  function urlApp(token) {
+    return TOKEN_RE.test(String(token || "")) ? `${APP_SCHEME}://sumula/${token}` : "";
+  }
+
+  function urlFallbackWeb(token, origem) {
+    return urlLeitura(token, origem);
+  }
+
+  function abrirDeepLink(url, loc = typeof location !== "undefined" ? location : null) {
+    const token = tokenDoDeepLink(url);
+    if (!token || !loc) return false;
+    const destino = `sumula.html?token=${encodeURIComponent(token)}`;
+    if (typeof loc.replace === "function") loc.replace(destino);
+    else loc.href = destino;
+    return true;
+  }
+
+  function ligarDeepLink(capApp = typeof window !== "undefined" ? window.Capacitor?.Plugins?.App : null) {
+    if (!capApp) return false;
+    const tratar = (url) => abrirDeepLink(url);
+    if (typeof capApp.addListener === "function") {
+      capApp.addListener("appUrlOpen", (ev) => tratar(ev?.url || ev));
+    }
+    if (typeof capApp.getLaunchUrl === "function") {
+      Promise.resolve(capApp.getLaunchUrl())
+        .then((r) => tratar(r?.url || r))
+        .catch(() => {});
+    }
+    return true;
+  }
+
+  function mensagemGeral(resumo, url, token) {
     const nome = String(resumo?.pelada?.nome || "Pelada").trim() || "Pelada";
     const linhas = [`Súmula da ${nome} no Rei da Pelada`];
     destaquesDoResumo(resumo).forEach((d) => linhas.push(`${d.titulo}: ${d.nome}`));
-    if (url) linhas.push(url);
+    if (url) linhas.push(`Leitura: ${url}`);
+    const app = urlApp(token || tokenDoDeepLink(url));
+    if (app) linhas.push(`Abrir no app: ${app}`);
+    linhas.push(`Baixe o Rei da Pelada: ${APP_PLAY}`);
     return linhas.join("\n");
   }
 
-  function mensagemDestaque(resumo, destaqueId, url) {
+  function mensagemDestaque(resumo, destaqueId, url, token) {
     const nomePelada = String(resumo?.pelada?.nome || "Pelada").trim() || "Pelada";
     const item = destaquesDoResumo(resumo).find((d) => d.id === destaqueId);
-    if (!item) return mensagemGeral(resumo, url);
+    if (!item) return mensagemGeral(resumo, url, token);
     const atalho = url ? `${url}${url.includes("#") ? "" : `#${item.id}`}` : "";
-    return [`${item.titulo} da ${nomePelada}: ${item.nome}`, atalho].filter(Boolean).join("\n");
+    const app = urlApp(token || tokenDoDeepLink(url));
+    return [
+      `${item.titulo} da ${nomePelada}: ${item.nome}`,
+      atalho ? `Leitura: ${atalho}` : "",
+      app ? `Abrir no app: ${app}` : "",
+      `Baixe o Rei da Pelada: ${APP_PLAY}`,
+    ]
+      .filter(Boolean)
+      .join("\n");
   }
 
   function linkWaMe(texto) {
@@ -171,6 +241,7 @@ const CompartilharSumula = (() => {
   }
 
   function ligar() {
+    ligarDeepLink();
     document.getElementById("btn-publicar-sumula")?.addEventListener("click", () => {
       aoPublicar();
     });
@@ -182,7 +253,7 @@ const CompartilharSumula = (() => {
       const pub = lerPublicacao(peladaId, localStorage, usuarioId());
       if (!pub) return;
       const url = pub.urlLeitura || urlLeitura(pub.tokenPublico, location);
-      abrirWhatsApp(mensagemGeral(estado.resumoAtual, url));
+      abrirWhatsApp(mensagemGeral(estado.resumoAtual, url, pub.tokenPublico));
     });
     document.getElementById("wa-destaques")?.addEventListener("click", (ev) => {
       const btn = ev.target.closest("[data-wa-destaque]");
@@ -191,7 +262,7 @@ const CompartilharSumula = (() => {
       const pub = lerPublicacao(peladaId, localStorage, usuarioId());
       if (!pub) return;
       const url = pub.urlLeitura || urlLeitura(pub.tokenPublico, location);
-      abrirWhatsApp(mensagemDestaque(estado.resumoAtual, btn.getAttribute("data-wa-destaque"), url));
+      abrirWhatsApp(mensagemDestaque(estado.resumoAtual, btn.getAttribute("data-wa-destaque"), url, pub.tokenPublico));
     });
   }
 
@@ -201,10 +272,16 @@ const CompartilharSumula = (() => {
     gravarPublicacao,
     limparPublicacao,
     urlLeitura,
+    urlApp,
+    urlFallbackWeb,
+    tokenDoDeepLink,
+    abrirDeepLink,
+    ligarDeepLink,
     destaquesDoResumo,
     mensagemGeral,
     mensagemDestaque,
     linkWaMe,
+    APP_PLAY,
     publicar,
     revogar,
     pintar,

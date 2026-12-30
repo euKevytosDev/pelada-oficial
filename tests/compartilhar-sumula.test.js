@@ -78,3 +78,51 @@ test("compartilhar: url de leitura usa a página pública", () => {
     "https://eukevytosdev.github.io/pelada-oficial/sumula.html?token=w2kEMkxt7Vwk2rMQ8dNVuA"
   );
 });
+
+test("compartilhar: wa.me leva o CTA do app e o fallback web", () => {
+  const c = appShare();
+  c.__resumo = RESUMO;
+  const texto = rodar(
+    c,
+    "CompartilharSumula.mensagemGeral(__resumo, 'https://exemplo/sumula.html?token=w2kEMkxt7Vwk2rMQ8dNVuA', 'w2kEMkxt7Vwk2rMQ8dNVuA')"
+  );
+  assert.match(texto, /https:\/\/exemplo\/sumula.html\?token=w2kEMkxt7Vwk2rMQ8dNVuA/);
+  assert.match(texto, /reidapelada:\/\/sumula\/w2kEMkxt7Vwk2rMQ8dNVuA/);
+  assert.match(texto, /play\.google\.com\/store\/apps\/details\?id=com\.rkds\.reidapelada/);
+  const href = rodar(c, `CompartilharSumula.linkWaMe(${JSON.stringify(texto)})`);
+  assert.equal(href.startsWith("https://wa.me/?text="), true);
+  assert.equal(decodeURIComponent(href.slice("https://wa.me/?text=".length)), texto);
+});
+
+test("compartilhar: deep link do Capacitor cai no fallback web", () => {
+  const c = appShare();
+  c.URL = URL;
+  assert.equal(rodar(c, "CompartilharSumula.tokenDoDeepLink('reidapelada://sumula/w2kEMkxt7Vwk2rMQ8dNVuA')"), "w2kEMkxt7Vwk2rMQ8dNVuA");
+  assert.equal(
+    rodar(c, "CompartilharSumula.tokenDoDeepLink('https://eukevytosdev.github.io/pelada-oficial/sumula.html?token=w2kEMkxt7Vwk2rMQ8dNVuA')"),
+    "w2kEMkxt7Vwk2rMQ8dNVuA"
+  );
+  assert.equal(rodar(c, "CompartilharSumula.tokenDoDeepLink('https://exemplo/#/sumula/w2kEMkxt7Vwk2rMQ8dNVuA')"), "w2kEMkxt7Vwk2rMQ8dNVuA");
+  assert.equal(rodar(c, "CompartilharSumula.urlApp('w2kEMkxt7Vwk2rMQ8dNVuA')"), "reidapelada://sumula/w2kEMkxt7Vwk2rMQ8dNVuA");
+  c.__loc = { origin: "https://exemplo", pathname: "/index.html", hostname: "exemplo", destino: "", replace(d) { this.destino = d; } };
+  assert.equal(
+    rodar(c, "CompartilharSumula.abrirDeepLink('reidapelada://sumula/w2kEMkxt7Vwk2rMQ8dNVuA', __loc)"),
+    true
+  );
+  assert.equal(c.__loc.destino, "sumula.html?token=w2kEMkxt7Vwk2rMQ8dNVuA");
+  const ouvintes = {};
+  c.__cap = {
+    addListener(tipo, fn) {
+      ouvintes[tipo] = fn;
+    },
+    getLaunchUrl() {
+      return Promise.resolve({ url: "reidapelada://sumula/w2kEMkxt7Vwk2rMQ8dNVuA" });
+    },
+  };
+  c.location.replace = (d) => {
+    c.location.destino = d;
+  };
+  assert.equal(rodar(c, "CompartilharSumula.ligarDeepLink(__cap)"), true);
+  ouvintes.appUrlOpen({ url: "https://exemplo/sumula.html?token=w2kEMkxt7Vwk2rMQ8dNVuA" });
+  assert.equal(c.location.destino, "sumula.html?token=w2kEMkxt7Vwk2rMQ8dNVuA");
+});

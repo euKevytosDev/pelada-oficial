@@ -7,6 +7,13 @@ const SumulaPublica = (() => {
   const API_PROD = "https://147.15.38.121.sslip.io/api";
   const APP_WEB = "./index.html";
   const APP_PLAY = "https://play.google.com/store/apps/details?id=com.rkds.reidapelada";
+  const APP_SCHEME = "reidapelada";
+  const BLOQUEIOS = [
+    { id: "historico", titulo: "Histórico", texto: "Veja as peladas anteriores e retome o que ainda está aberto." },
+    { id: "estatisticas", titulo: "Estatísticas completas", texto: "Artilharia, cartões, assistências e o relatório do mês." },
+    { id: "favoritos", titulo: "Favoritos", texto: "Guarde os destaques e volte neles depois da pelada." },
+    { id: "gestao", titulo: "Gestão de pelada", texto: "Monte o elenco, sorteie os times e marque o jogo ao vivo." },
+  ];
   const MARCA = "REI DA PELADA";
   const LARGURA = 1080;
   const ALTURA = 1920;
@@ -244,6 +251,23 @@ const SumulaPublica = (() => {
       .join("")}</div>`;
   }
 
+  function htmlBloqueioSuave() {
+    return `
+      <section class="sp-bloco sp-bloqueio" id="sp-bloqueio">
+        <h3>No app fica completo</h3>
+        <p class="sp-ajuda">A leitura desta súmula e o Story simples continuam livres. Histórico, estatísticas, favoritos e gestão da pelada abrem no Rei da Pelada.</p>
+        <div class="sp-bloqueios">
+          ${BLOQUEIOS.map(
+            (b) => `<article class="sp-lock" data-bloqueio="${b.id}">
+              <p>${escapar(b.titulo)}</p>
+              <span>${escapar(b.texto)}</span>
+              <a class="sp-cta" href="${APP_PLAY}" rel="noopener">Abrir no Google Play</a>
+            </article>`
+          ).join("")}
+        </div>
+      </section>`;
+  }
+
   function htmlLeitura(snap) {
     const data = dataBr(snap.pelada.encerradaEm || snap.pelada.criadaEm);
     const org = snap.organizador ? `<p class="sp-org">Organizador · ${escapar(snap.organizador)}</p>` : "";
@@ -269,11 +293,6 @@ const SumulaPublica = (() => {
         <h3>Rodadas</h3>
         ${htmlRodadas(snap)}
       </section>
-      <section class="sp-bloco sp-acoes">
-        <a class="sp-cta" href="${APP_PLAY}" rel="noopener">Baixar o app Rei da Pelada</a>
-        <a class="sp-cta sp-cta-sec" href="${APP_WEB}">Abrir no navegador</a>
-        ${pdfBtn}
-      </section>
       <section class="sp-bloco" id="sp-estudio">
         <h3>Story 9:16</h3>
         <p class="sp-ajuda">Escolha o destaque, coloque sua foto ou use as iniciais, e salve o PNG.</p>
@@ -281,6 +300,12 @@ const SumulaPublica = (() => {
         <label class="sp-foto-btn">Escolher foto<input type="file" id="sp-foto" accept="image/*" hidden /></label>
         <canvas id="sp-canvas" class="sp-canvas" width="${LARGURA}" height="${ALTURA}" aria-label="Prévia do Story"></canvas>
         <button type="button" class="sp-cta" id="sp-exportar">Salvar PNG 9:16</button>
+      </section>
+      ${htmlBloqueioSuave()}
+      <section class="sp-bloco sp-acoes">
+        <a class="sp-cta" href="${APP_PLAY}" rel="noopener">Baixar o app Rei da Pelada</a>
+        <a class="sp-cta sp-cta-sec" href="${APP_WEB}">Abrir no navegador</a>
+        ${pdfBtn}
       </section>
       <p class="sp-marca">${MARCA}</p>`;
   }
@@ -480,6 +505,10 @@ const SumulaPublica = (() => {
     LARGURA,
     ALTURA,
     MARCA,
+    APP_PLAY,
+    APP_SCHEME,
+    BLOQUEIOS,
+    htmlBloqueioSuave,
     apiBase,
     tokenDaLocalizacao,
     mensagemErro,
