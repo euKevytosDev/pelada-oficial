@@ -78,7 +78,7 @@ function toast(mensagem) {
   el.classList.remove("oculto");
   clearTimeout(toast._timer);
   // Texto maior fica mais tempo na tela
-  toast._timer = setTimeout(() => el.classList.add("oculto"), Math.max(2600, String(mensagem).length * 55));
+  toast._timer = setTimeout(() => el.classList.add("oculto"), Math.max(1300, String(mensagem).length * 27.5));
 }
 
 const AVISO_COTA =
