@@ -39,6 +39,14 @@ test("stories: foto larga vira layout horizontal", () => {
   assert.equal(rodar(c, "StoriesPelada.fotoEhHorizontal(1600, 900)"), true);
   assert.equal(rodar(c, "StoriesPelada.fotoEhHorizontal(900, 1600)"), false);
   assert.equal(rodar(c, "StoriesPelada.fotoEhHorizontal(1000, 1000)"), false);
+  const horizontal = rodar(c, "StoriesPelada.tamanhoDaArte({ width: 1600, height: 900 })");
+  const vertical = rodar(c, "StoriesPelada.tamanhoDaArte({ width: 900, height: 1600 })");
+  assert.equal(horizontal.horizontal, true);
+  assert.equal(horizontal.largura, 1920);
+  assert.equal(horizontal.altura, 1080);
+  assert.equal(vertical.horizontal, false);
+  assert.equal(vertical.largura, 1080);
+  assert.equal(vertical.altura, 1920);
 });
 
 test("stories: foto grande sobe a resolução da arte sem passar de 2x", () => {
@@ -47,6 +55,8 @@ test("stories: foto grande sobe a resolução da arte sem passar de 2x", () => {
   assert.equal(rodar(c, "StoriesPelada.escalaDaFoto({ width: 900, height: 1600 })"), 1);
   assert.equal(rodar(c, "StoriesPelada.escalaDaFoto({ width: 2160, height: 3840 })"), 2);
   assert.equal(rodar(c, "StoriesPelada.escalaDaFoto({ width: 4000, height: 6000 })"), 2);
+  assert.equal(rodar(c, "StoriesPelada.escalaDaFoto({ width: 1600, height: 900 })"), 1);
+  assert.equal(rodar(c, "StoriesPelada.escalaDaFoto({ width: 3840, height: 2160 })"), 2);
 });
 
 test("stories: prêmio vazio aparece como travessão", () => {

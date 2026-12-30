@@ -2343,6 +2343,10 @@ td.num, th.num {
   background: #071a14;
 }
 
+.stories-preview.horizontal {
+  width: 100%;
+}
+
 .resumo-oficial {
   background: #fff;
   border-radius: 18px;
