@@ -15,8 +15,11 @@ const SumulaPublica = (() => {
     { id: "gestao", titulo: "Gestão de pelada", texto: "Monte o elenco, sorteie os times e marque o jogo ao vivo." },
   ];
   const MARCA = "REI DA PELADA";
+  const CTA_BAIXE = "BAIXE O APP";
+  const CTA_LOJA = "na Google Play";
   const LARGURA = 1080;
   const ALTURA = 1920;
+  let iconeApp = null;
   const CHAVES_PROIBIDAS = new Set([
     "id", "jogadorid", "usuarioid", "usuario", "email", "telefone", "whatsapp",
     "phone", "celular", "senha", "senhahash", "token", "revisao", "revisaoorigem",
@@ -418,6 +421,70 @@ const SumulaPublica = (() => {
     ctx.shadowOffsetY = 2;
   }
 
+  function iconePronto(img) {
+    return !!(img && img.complete && (img.naturalWidth || img.width));
+  }
+
+  function carregarIconeApp(aoPronto) {
+    if (iconePronto(iconeApp)) {
+      if (typeof aoPronto === "function") aoPronto(iconeApp);
+      return iconeApp;
+    }
+    if (typeof Image === "undefined") return null;
+    if (!iconeApp) {
+      iconeApp = new Image();
+      iconeApp.decoding = "async";
+      iconeApp.src = "icone-app.png";
+    }
+    if (typeof aoPronto === "function") {
+      iconeApp.addEventListener("load", () => aoPronto(iconeApp), { once: true });
+    }
+    return iconeApp;
+  }
+
+  function desenharCtaBaixe(ctx, progresso) {
+    const t = easeOut(progresso);
+    const caixaW = 760;
+    const caixaH = 148;
+    const caixaX = (LARGURA - caixaW) / 2;
+    const caixaY = 1668 + (1 - t) * 16;
+    const icone = 104;
+    const iconeX = caixaX + 28;
+    const iconeY = caixaY + (caixaH - icone) / 2;
+
+    ctx.save();
+    ctx.globalAlpha = t;
+    ctx.shadowColor = "rgba(245, 197, 24, 0.38)";
+    ctx.shadowBlur = 28;
+    roundRect(ctx, caixaX, caixaY, caixaW, caixaH, 36);
+    ctx.fillStyle = "rgba(7, 26, 20, 0.88)";
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "#f5c518";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    ctx.save();
+    roundRect(ctx, iconeX, iconeY, icone, icone, 24);
+    ctx.clip();
+    if (iconePronto(iconeApp)) {
+      ctx.drawImage(iconeApp, iconeX, iconeY, icone, icone);
+    } else {
+      ctx.fillStyle = "#0b3d2e";
+      ctx.fillRect(iconeX, iconeY, icone, icone);
+    }
+    ctx.restore();
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#f5c518";
+    ctx.font = "700 46px 'Barlow Condensed', sans-serif";
+    ctx.fillText(CTA_BAIXE, iconeX + icone + 24, caixaY + 66);
+    ctx.fillStyle = "rgba(232, 255, 241, 0.92)";
+    ctx.font = "600 26px 'DM Sans', sans-serif";
+    ctx.fillText(CTA_LOJA, iconeX + icone + 24, caixaY + 104);
+    ctx.restore();
+  }
+
   function desenharRodapeSolto(ctx, itens, progresso) {
     const lista = Array.isArray(itens) ? itens : [];
     if (!lista.length) return;
@@ -677,16 +744,7 @@ const SumulaPublica = (() => {
     ctx.shadowBlur = 0;
 
     desenharRodapeSolto(ctx, cardsDoRodape(layout), passo);
-
-    ctx.textAlign = "center";
-    sombraTexto(ctx);
-    ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
-    ctx.font = "700 36px 'DM Sans', sans-serif";
-    ctx.fillText(MARCA, meio, 1736);
-    ctx.fillStyle = "rgba(232, 255, 241, 0.78)";
-    ctx.font = "500 18px 'DM Sans', sans-serif";
-    ctx.fillText("baixe o app na Play store", meio, 1768);
-    ctx.shadowBlur = 0;
+    desenharCtaBaixe(ctx, passo);
   }
 
   async function buscar(token, fetchFn = fetch, hostname) {
@@ -754,6 +812,7 @@ const SumulaPublica = (() => {
       };
       quadro = requestAnimationFrame(passo);
     };
+    carregarIconeApp(() => pintar(false));
     pintarCats();
     pintar(true);
     catsEl.addEventListener("click", (ev) => {
@@ -782,15 +841,20 @@ const SumulaPublica = (() => {
     });
     document.getElementById("sp-exportar")?.addEventListener("click", () => {
       if (quadro) cancelAnimationFrame(quadro);
-      desenharStory(ctx, snap, categoria, foto, nomeEl?.value, 1);
-      canvas.toBlob((blob) => {
-        if (!blob) return;
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = `Story ${snap.pelada.nome} ${nomeLivre(nomeEl?.value) || categoria}.png`;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 1500);
-      }, "image/png");
+      const salvar = () => {
+        desenharStory(ctx, snap, categoria, foto, nomeEl?.value, 1);
+        canvas.toBlob((blob) => {
+          if (!blob) return;
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = `Story ${snap.pelada.nome} ${nomeLivre(nomeEl?.value) || categoria}.png`;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+        }, "image/png");
+      };
+      const img = carregarIconeApp();
+      if (iconePronto(img) || !img) salvar();
+      else img.addEventListener("load", salvar, { once: true });
     });
     document.getElementById("sp-pdf")?.addEventListener("click", () => {
       const url = snap.pdf && snap.pdf.url;
@@ -804,6 +868,8 @@ const SumulaPublica = (() => {
     LARGURA,
     ALTURA,
     MARCA,
+    CTA_BAIXE,
+    CTA_LOJA,
     APP_PLAY,
     APP_SCHEME,
     BLOQUEIOS,

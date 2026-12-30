@@ -145,6 +145,7 @@ test("súmula pública: story cobre o 9:16 inteiro com a foto", () => {
     closePath() {},
     stroke() {},
     fill() {},
+    clip() {},
     strokeStyle: "",
     fillStyle: "",
     lineWidth: 0,
@@ -200,6 +201,7 @@ test("súmula pública: nome livre vira Campeão e cards mudam por destaque", ()
     stroke() {},
     save() {},
     restore() {},
+    clip() {},
     strokeRect() {},
     fillRect() {},
     drawImage() {},
@@ -212,7 +214,8 @@ test("súmula pública: nome livre vira Campeão e cards mudam por destaque", ()
   };
   rodar(c, "SumulaPublica.desenharStory(__ctxTexto, __snap, 'geral', null, '')");
   assert.ok(textos.includes("REI DA PELADA"));
-  assert.ok(textos.includes("baixe o app na Play store"));
+  assert.ok(textos.includes("BAIXE O APP"));
+  assert.ok(textos.includes("na Google Play"));
   assert.ok(textos.includes("ANA") || textos.includes("Ana"));
   assert.ok(textos.includes("BIA") || textos.includes("Bia"));
   textos.length = 0;
