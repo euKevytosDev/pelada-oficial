@@ -58,6 +58,8 @@ const Cofre = (() => {
     "pelada_ocultar_continuar",
     "pelada_snapshot_confirmado_ids",
     "pelada_criar_chave",
+    "pelada_religar_chave",
+    "pelada_retomada",
   ];
   const SEM_DONO = "_sem_dono";
   const QUARENTENA = "pelada_quarentena_u_";
@@ -249,10 +251,6 @@ const Cofre = (() => {
     });
   }
 
-  function descartarQuarentena(dono = conta()) {
-    listarQuarentena(dono).forEach((q) => localStorage.removeItem(q.nome));
-  }
-
   function lerSemDono(base) {
     return localStorage.getItem(base + SEM_DONO);
   }
@@ -281,7 +279,6 @@ const Cofre = (() => {
     quarentenar,
     guardarCopia,
     listarQuarentena,
-    descartarQuarentena,
     isolarLegados,
     lerSemDono,
     adotarSemDono,

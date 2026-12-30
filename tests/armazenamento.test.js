@@ -86,7 +86,7 @@ for (const [caso, ruim] of [
   test(`quarentena: ${caso} é preservado e não vira snapshot vazio`, () => {
     const storage = memoria({ [`${V4}_u_1`]: ruim });
     const { jogo, cofre } = carregarJogo({ storage });
-    assert.throws(() => jogo.salvarTimes([{ id: 1 }]), /danificados/);
+    assert.throws(() => jogo.salvarTimes([{ id: 1 }]), /toque em Continuar/);
     assert.equal(storage.getItem(`${V4}_u_1`), null);
     const [q] = cofre.listarQuarentena();
     assert.equal(q.conteudo, ruim);
@@ -132,7 +132,6 @@ test("quarentena de uma conta não aparece para outra", () => {
   jogo.obter();
   entrar(c, { id: 2 }, false);
   assert.equal(cofre.listarQuarentena().length, 0);
-  cofre.descartarQuarentena();
   entrar(c, { id: 1 }, false);
   assert.equal(cofre.listarQuarentena().length, 1);
 });

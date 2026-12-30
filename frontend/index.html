@@ -18,7 +18,7 @@
       } catch (_) { }
     })();
   </script>
-  <link rel="stylesheet" href="css/estilo.css?v=20261229f" />
+  <link rel="stylesheet" href="css/estilo.css?v=20261229g" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -80,9 +80,9 @@
         <button type="button" class="nav-home-btn" data-nav="tela-elenco">Elenco</button>
       </nav>
 
-      <div id="faixa-envio" class="card-form no-print oculto" role="status">
-        <p id="txt-faixa-envio" style="margin:0 0 12px;color:var(--texto);font-weight:700"></p>
-        <button type="button" class="btn btn-secundario btn-block" id="btn-reenviar-jogo">Reenviar agora</button>
+      <div id="faixa-envio" class="faixa-envio no-print oculto" role="status">
+        <p id="txt-faixa-envio"></p>
+        <button type="button" id="btn-reenviar-jogo">Enviar agora</button>
       </div>
 
       <section class="tela ativa" id="tela-auth">
@@ -156,20 +156,11 @@
           <p>Monte os times, sorteie equilibrado e marque o jogo ao vivo.</p>
         </div>
         <div id="box-sumula-pendente" class="card-form aviso-sumula-pendente oculto" role="status">
-          <p class="aviso-sumula-titulo">Súmula pendente de envio</p>
+          <p class="aviso-sumula-titulo">Súmula salva neste celular</p>
           <p class="dica" id="txt-sumula-pendente"></p>
           <div class="aviso-sumula-acoes">
             <button type="button" class="btn btn-secundario" id="btn-ver-sumula-pendente">Ver súmula</button>
             <button type="button" class="btn btn-principal" id="btn-enviar-sumula-pendente">Enviar agora</button>
-          </div>
-        </div>
-        <div id="box-armazenamento" class="card-form aviso-sumula-pendente oculto" role="status">
-          <p class="aviso-sumula-titulo">Atenção aos dados deste celular</p>
-          <p class="dica" id="txt-armazenamento"></p>
-          <button type="button" class="btn btn-principal btn-block oculto" id="btn-recriar-sumula" style="margin-bottom:8px">Recriar súmula</button>
-          <div class="aviso-sumula-acoes" id="acoes-quarentena">
-            <button type="button" class="btn btn-secundario" id="btn-descartar-quarentena">Apagar cópia</button>
-            <button type="button" class="btn btn-principal" id="btn-copiar-quarentena">Copiar para o suporte</button>
           </div>
         </div>
         <div id="box-continuar" class="card-form oculto">
@@ -757,11 +748,11 @@
   </div>
 
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="js/api.js?v=20261229e"></script>
+  <script src="js/api.js?v=20261229g"></script>
   <script src="js/config.js?v=20261028g"></script>
   <script src="js/play-billing.js?v=20260915d"></script>
   <script src="js/plano.js?v=20260915j"></script>
-  <script src="js/local-jogo.js?v=20261229e"></script>
+  <script src="js/local-jogo.js?v=20261229g"></script>
   <script src="js/premio-fotos.js?v=20261013a"></script>
   <script src="js/pdf-download.js?v=20261028f"></script>
   <script src="js/resumo.js?v=20261117b"></script>
@@ -769,7 +760,7 @@
   <script src="js/sumula-manual.js?v=20261019a"></script>
   <script src="js/penaltis.js?v=20261006b"></script>
   <script src="js/celebracao.js?v=20261203b"></script>
-  <script src="js/app.js?v=20261229e"></script>
+  <script src="js/app.js?v=20261229g"></script>
 </body>
 
 </html>

@@ -23,6 +23,8 @@ function app(fila, opcoes = {}) {
     PeladaAPI.ativa = async () => __ativa;
     PeladaAPI.listarElenco = async () => [];
     entrarNaHome = async () => {};
+    var escolha = "salvar"; var perguntas = [];
+    escolherOpcao = async (titulo) => (perguntas.push(titulo), escolha);
     carregarObservacoes = async () => {};
   `);
   if (fila) t.storage.setItem(`${FILA}_u_1`, typeof fila === "string" ? fila : JSON.stringify(fila));
@@ -140,12 +142,12 @@ test("recriar súmula só com confirmação; depois ela chega à pelada nova", a
   await t.r("sincronizarEncerrarPendente()");
   t.chamadas.length = 0;
 
-  t.c.resposta = false;
+  t.r("escolha = null");
   await t.r("recriarSumulas()");
-  assert.deepEqual(t.chamadas, []);
+  assert.deepEqual(t.chamadas, ["buscar:7"]);
   assert.equal(t.quarentena().length, 1);
 
-  t.c.resposta = true;
+  t.r("escolha = 'salvar'");
   await t.r("recriarSumulas()");
   assert.equal(t.quarentena().length, 0);
   assert.equal(t.fila()[0].peladaIdLocal, 7);
@@ -174,6 +176,7 @@ test("recriar súmula: pelada que voltou a responder é reenviada, sem criar out
   const t = app([item(7)], { servidor: (rota) => (rota === "sync" ? recusar(404) : {}) });
   await t.r("sincronizarEncerrarPendente()");
   await t.r("recriarSumulas()");
+  assert.equal(t.r("perguntas.length"), 0);
   assert.equal(t.chamadas.some((x) => x.startsWith("criar")), false);
   assert.deepEqual(t.fila().map((x) => x.peladaId), [7]);
 });
@@ -185,6 +188,38 @@ test("recriar súmula é recusado com outra pelada aberta (o servidor fecharia o
   await assert.rejects(t.r("recriarSumulas()"), /em aberto/);
   assert.equal(t.chamadas.some((x) => x.startsWith("criar")), false);
   assert.equal(t.quarentena().length, 1);
+});
+
+test("súmula sem pelada: a Home oferece Enviar agora, sem alerta, e o toque resolve tudo", async () => {
+  const t = app([item(7)], { servidor: semPelada7 });
+  await t.r("sincronizarEncerrarPendente()");
+  assert.deepEqual([...t.r("toasts")], []);
+  t.r("mostrarTela('tela-inicio')");
+  const box = t.c.document.getElementById("box-sumula-pendente");
+  assert.equal(box.classList.contains("oculto"), false);
+  assert.match(t.c.document.getElementById("txt-sumula-pendente").textContent, /"P7": falta enviar/);
+
+  await t.r("enviarSumulasPendentes(document.getElementById('btn-enviar-sumula-pendente'))");
+  assert.equal(t.chamadas.at(-1), "sync:50");
+  assert.equal(t.r("sumulasPorEnviar().length"), 0);
+  assert.equal(box.classList.contains("oculto"), true);
+  assert.match([...t.r("toasts")].at(-1), /Súmula salva na sua conta/);
+});
+
+test("súmula sem pelada: apagar do celular pede confirmação e não reabre o jogo", async () => {
+  const t = app([item(7, { peladaIdLocal: 7 })], { servidor: semPelada7 });
+  comJogo(t);
+  await t.r("sincronizarEncerrarPendente()");
+  t.r("escolha = 'apagar'");
+  t.c.resposta = false;
+  await t.r("recriarSumulas()");
+  assert.equal(t.quarentena().length, 1);
+
+  t.c.resposta = true;
+  await t.r("recriarSumulas()");
+  assert.equal(t.quarentena().length, 0);
+  assert.equal(t.r("jogoLocalAberto()"), null);
+  assert.equal(t.chamadas.some((x) => x.startsWith("criar")), false);
 });
 
 test("finalizada de novo durante o envio: a súmula nova não é apagada", async () => {

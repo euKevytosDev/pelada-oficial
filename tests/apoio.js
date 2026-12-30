@@ -83,7 +83,7 @@ function novoContexto({ storage = memoria(), usuario = { id: 1, nome: "Ana" } } 
         ? [...elementos.values()].find((e) => String(e.id).startsWith("tela-") && e.classList.contains("ativa")) || null
         : porSeletor.get(sel) || porSeletor.set(sel, elemento()).get(sel),
     querySelectorAll: (sel) => (sel === ".tela" ? [...elementos.values()].filter((e) => String(e.id).startsWith("tela-")) : []),
-    addEventListener() {},
+    addEventListener: (tipo, fn) => (ouvintes[tipo] ||= []).push(fn),
   };
   const c = {
     localStorage: storage,
@@ -137,6 +137,26 @@ function carregarJogo(opcoes) {
   return { c, jogo: rodar(c, "LocalJogo"), cofre: rodar(c, "Cofre"), storage: c.localStorage };
 }
 
+/**
+ * App reaberto depois de um force-stop: só sobrou o `storage`, e o boot roda já com a sessão.
+ * `api` é código que troca chamadas de PeladaAPI antes do boot; os avisos ficam em `toasts`.
+ */
+async function reabrirApp({ storage, api = "", capacitor } = {}) {
+  const c = novoContexto({ storage, usuario: null });
+  if (capacitor) c.Capacitor = capacitor;
+  rodar(c, `var ConfigApp = { init() {}, lerPrefs: () => ({}) }; var tabelaBrasileirao = () => '';
+    var resumos = []; var renderResumoOficial = (x) => resumos.push(x); var toasts = [];`);
+  rodar(c, js("api.js"));
+  rodar(c, js("local-jogo.js"));
+  rodar(c, api);
+  rodar(c, js("app.js").replace("function toast(mensagem) {", "function toast(mensagem) {\n  toasts.push(mensagem);"));
+  const t = { c, r: (codigo) => rodar(c, codigo), storage: c.localStorage };
+  // Tela logo na abertura, antes de qualquer resposta da rede
+  t.telaInicial = t.r("telaAtivaId()");
+  for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+  return t;
+}
+
 /** App inteiro. O boot roda sem sessão; o teste entra depois, pelo caminho do login. */
 function carregarApp({ storage, usuario = { id: 1, nome: "Ana" } } = {}) {
   const c = novoContexto({ storage, usuario: null });
@@ -147,4 +167,4 @@ function carregarApp({ storage, usuario = { id: 1, nome: "Ana" } } = {}) {
   return { c, r: (codigo) => rodar(c, codigo), storage: c.localStorage };
 }
 
-module.exports = { js, memoria, novoContexto, entrar, rodar, carregarJogo, carregarApp };
+module.exports = { js, memoria, novoContexto, entrar, rodar, carregarJogo, carregarApp, reabrirApp };

@@ -309,14 +309,14 @@ for (const [caso, preparar] of [
   ["jogo no celular", (t) => jogoLocal(t)],
   ["jogo avulso", (t) => jogoLocal(t, null)],
   ["súmula na fila", (t) => ((t.c.__i = ITEM), t.r("enfileirarSyncEncerrar(__i)"))],
-  ["quarentena", (t) => t.storage.setItem(JOGO, "{quebrado")],
+  ["jogo ilegível", (t) => (jogoLocal(t), t.r("mostrarTela('tela-times')"), t.storage.setItem(JOGO, "{quebrado"), t.r("LocalJogo.limpar()"))],
 ]) {
   test(`Home sem resposta da conta mantém Continuar: ${caso}`, async () => {
     const t = app(conta(), { ativa: 0, sync: 0 });
     preparar(t);
     await t.r("entrarNaHome()");
     assert.equal(t.visivel("box-continuar"), true);
-    assert.match(textoContinuar(t), /^Modo offline/);
+    assert.match(textoContinuar(t), /^Sem conexão com a conta agora\. /);
   });
 }
 
@@ -356,7 +356,7 @@ test("faixa: aparece ao finalizar a rodada e só some com a confirmação", asyn
   await t.r("finalizarPartidaAtual()");
   await esperar();
   assert.equal(t.visivel("faixa-envio"), true);
-  assert.match(t.el("txt-faixa-envio").textContent, /^Salvo neste celular; envio pendente\.$/);
+  assert.match(t.el("txt-faixa-envio").textContent, /^Salvo neste celular\. Enviaremos para a conta em instantes\.$/);
 
   await t.clicar("btn-reenviar-jogo");
   assert.equal(t.visivel("faixa-envio"), true);
@@ -372,7 +372,7 @@ test("faixa: recusa da conta mostra o motivo", async () => {
   emPartida(t);
   await t.r("finalizarPartidaAtual()");
   await esperar();
-  assert.match(t.el("txt-faixa-envio").textContent, /não aceitou: HTTP 403/);
+  assert.match(t.el("txt-faixa-envio").textContent, /Falta enviar para a conta: HTTP 403/);
 });
 
 test("faixa: rodada finalizada durante um envio continua pendente até ir também", async () => {
@@ -423,9 +423,9 @@ test("súmula offline: aviso e faixa dizem que o envio está pendente", async ()
   await t.r("encerrarPelada()");
   // Já na abertura da súmula, sem esperar o envio falhar
   assert.equal(t.tela(), "tela-fim");
-  assert.match(t.toasts().at(-1), /envio pendente/);
+  assert.match(t.toasts().at(-1), /^Pelada finalizada\. Súmula salva neste celular$/);
   assert.equal(t.visivel("faixa-envio"), true);
-  assert.match(t.el("txt-faixa-envio").textContent, /^Súmula salva neste celular; envio pendente\.$/);
+  assert.match(t.el("txt-faixa-envio").textContent, /^Súmula salva neste celular\. Enviaremos para a conta quando a internet voltar\.$/);
   assert.equal(t.visivel("status-sync-fim"), false);
 
   await t.r("sincronizarEncerrarPendente()");
@@ -434,11 +434,11 @@ test("súmula offline: aviso e faixa dizem que o envio está pendente", async ()
   assert.equal(t.visivel("status-sync-fim"), false);
 });
 
-test("súmula offline: Reenviar agora envia, some a faixa e mostra que está na conta", async () => {
+test("súmula offline: Enviar agora envia, some a faixa e mostra que está na conta", async () => {
   const t = app(conta(), { sync: 0 });
   await finalizarPelada(t);
   await t.clicar("btn-reenviar-jogo");
-  assert.match(t.toasts().at(-1), /Ainda não deu/);
+  assert.match(t.toasts().at(-1), /Sem conexão com a conta agora/);
   assert.equal(t.visivel("faixa-envio"), true);
 
   t.falhas = {};
@@ -462,7 +462,7 @@ test("súmula: envio em andamento e envio que falha com internet", async () => {
   assert.equal(t.el("btn-reenviar-jogo").disabled, true);
   falharEnvio(new Error("sem rede"));
   await envio;
-  assert.match(t.el("txt-faixa-envio").textContent, /envio pendente/);
+  assert.match(t.el("txt-faixa-envio").textContent, /Enviaremos para a conta/);
   assert.equal(t.el("btn-reenviar-jogo").disabled, false);
 });
 

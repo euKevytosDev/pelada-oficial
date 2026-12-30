@@ -225,14 +225,14 @@ test("quem chega durante um envio espera e recebe o resultado do próximo, com o
   assert.equal(t.pendente(), null);
 });
 
-test("Salvar times que falhou avisa e continua pendente", async () => {
+test("Salvar times sem rede: ficam no celular, sem alerta, e continuam pendentes", async () => {
   const t = app();
   const p = t.r("salvarTimesTemporariamente()");
   await solta();
   t.syncs()[0].cair();
-  await assert.rejects(p);
+  await p;
   assert.equal(t.pendente().peladaId, 7);
-  assert.ok(!t.toasts().some((x) => /salvos/.test(x)));
+  assert.match(t.toasts().at(-1), /^Times salvos neste celular\. Enviaremos/);
 });
 
 test("nada mudou desde a confirmação: não envia de novo", async () => {
@@ -298,8 +298,16 @@ test("cancelar rodada que já estava na conta agenda o envio com o aviso", async
   assert.equal(t.syncs().at(-1).corpo.partidas.length, 0);
 });
 
+/** Na conta há uma rodada que não está aqui: não dá para resolver sem perguntar. */
+const outraRodadaNaConta = `
+  PeladaAPI.buscar = async () => ({ id: 7, status: "EM_ANDAMENTO", revisao: 90 });
+  PeladaAPI.listarTimes = PeladaAPI.listarJogadores = PeladaAPI.listarObservacoes = async () => [];
+  PeladaAPI.listarPartidas = async () => [{ id: 501 }];
+  PeladaAPI.buscarPartida = async (id) => ({ id, numeroRodada: 9, status: "FINALIZADA", eventos: [] });`;
+
 async function emConflito() {
   const t = app();
+  t.r(outraRodadaNaConta);
   await t.enviar();
   t.obs("daqui");
   const p = t.r("sincronizarJogoAgora()");
@@ -314,7 +322,7 @@ test("conflito: a faixa pede escolha e nada do celular se perde", async () => {
   t.r("mostrarTela('tela-times')");
   t.r("atualizarFaixaEnvio()");
   assert.equal(t.pendente().conflito, true);
-  assert.match(t.el("txt-faixa-envio").textContent, /alterada em outro aparelho.*Escolha/);
+  assert.match(t.el("txt-faixa-envio").textContent, /^Salvo neste celular\. Esta pelada também mudou em outro aparelho\.$/);
   assert.equal(t.el("btn-reenviar-jogo").textContent, "Escolher versão");
   assert.equal(t.jogo().observacoes[0].texto, "daqui");
 });
@@ -379,6 +387,7 @@ test("importação: conta mudou durante a leitura, nada é gravado", async () =>
 
 test("Finalizar em conflito devolve a pelada para Continuar com a escolha", async () => {
   const t = app();
+  t.r(outraRodadaNaConta);
   await t.enviar();
   t.obs("fim");
   await t.r("encerrarPelada()");
@@ -390,7 +399,7 @@ test("Finalizar em conflito devolve a pelada para Continuar com a escolha", asyn
   assert.equal(t.r("lerFilaSyncEncerrar().length"), 0);
   assert.equal(t.pendente().conflito, true);
   assert.equal(t.r("jogoLocalAberto().peladaId"), 7);
-  assert.match(t.toasts().at(-1), /Escolher versão/);
+  assert.match(t.toasts().at(-1), /escolha a versão que fica/);
 });
 
 test("Continuar sem nada por enviar abre a versão mais nova da conta", async () => {

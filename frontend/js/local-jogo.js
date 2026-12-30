@@ -202,6 +202,7 @@ const LocalJogo = (() => {
       Cofre.gravar(STORE_KEY, raw, { dono: conta });
     } catch (_) {
       naoGravado = { chave, raw };
+      avisarMudanca(dados);
       return;
     }
     if (naoGravado?.chave === chave) naoGravado = null;
@@ -210,6 +211,12 @@ const LocalJogo = (() => {
       Cofre.remover(V3_KEY, conta);
       v3EmUso = null;
     }
+    avisarMudanca(dados);
+  }
+
+  /** O app guarda pelada e revisão no ponto de retomada (app.js). */
+  function avisarMudanca({ peladaId, revisao }) {
+    if (typeof aoMudarJogo === "function") aoMudarJogo({ peladaId, revisao });
   }
 
   /** Falso só quando a conta confirmou exatamente o que está aqui. */
@@ -249,6 +256,57 @@ const LocalJogo = (() => {
     s.revisao = Math.max(s.revisao, revisaoConta) + 1;
     s.partidasCanceladas = [...new Set([...(s.partidasCanceladas || []), ...idsDasRodadas.map(String)])];
     gravar(s, { manterRevisao: true });
+  }
+
+  /** A pelada sumiu da conta e foi criada de novo: o mesmo jogo passa a ser enviado para a nova. */
+  function religarPelada({ id, revisao }) {
+    const s = ler();
+    s.peladaId = id;
+    s.revisaoBase = revisao || 0;
+    s.revisao = Math.max(Number(s.revisao) || 0, s.revisaoBase) + 1;
+    s.partidasCanceladas = [];
+    gravar(s, { manterRevisao: true });
+  }
+
+  /**
+   * Tudo que está na conta também está aqui? Só então este celular pode substituí-la sem perguntar.
+   * Compara por nome porque os ids da conta não são os daqui; qualquer diferença responde não.
+   */
+  function contemTudoDe({ times, jogadores, observacoes, partidas }) {
+    const s = ler();
+    if (!s || ![times, jogadores, observacoes, partidas].every(Array.isArray)) return false;
+    const chave = (...partes) => JSON.stringify(partes.map((p) => (typeof p === "string" ? p.trim() : p ?? null)));
+    const incluiTodos = (daqui, daConta) => {
+      const sobra = [...daqui];
+      return daConta.every((x) => {
+        const i = sobra.indexOf(x);
+        return i >= 0 && !!sobra.splice(i, 1);
+      });
+    };
+    const deJogador = (j) => chave(j.nome, !!j.goleiro, j.goleiro ? 0 : Number(j.estrelas) || 3, j.apto !== false);
+    const deTime = (t) => {
+      const nomes = [...(t.jogadores || []), ...(t.goleiro ? [t.goleiro] : [])].map((j) => String(j.nome).trim());
+      return chave(t.nome, [...new Set(nomes)].sort());
+    };
+    const deLance = (e) => chave(e.tipo, e.jogadorNome, e.goleiroNome || null, e.assistenciaNome || null);
+    const deRodada = (p) =>
+      chave(
+        Number(p.numeroRodada),
+        p.timeA?.nome,
+        Number(p.golsTimeA) || 0,
+        p.timeB?.nome,
+        Number(p.golsTimeB) || 0,
+        (p.eventos || []).map(deLance).sort()
+      );
+    // Repetida na conta vale por uma, como na importação
+    const deObservacao = (o) => chave(o.tipo || "OBSERVACAO", o.texto || null);
+    return (
+      partidas.every((p) => p.status !== "EM_ANDAMENTO") &&
+      incluiTodos((s.jogadores || []).map(deJogador), jogadores.map(deJogador)) &&
+      incluiTodos((s.times || []).map(deTime), times.map(deTime)) &&
+      incluiTodos((s.rodadasFinalizadas || []).map(deRodada), partidas.map(deRodada)) &&
+      incluiTodos((s.observacoes || []).map(deObservacao), [...new Set(observacoes.map(deObservacao))])
+    );
   }
 
   /** Há mudança que só existe na memória do app (fechar agora perderia). */
@@ -309,7 +367,7 @@ const LocalJogo = (() => {
   function mutar(fn) {
     const lido = ler();
     if (!lido && perdeuSnapshot) {
-      throw new Error("Os dados da pelada neste celular estavam danificados. Guardamos uma cópia; abra de novo em Continuar.");
+      throw new Error("Volte à tela inicial e toque em Continuar para abrir a pelada de novo.");
     }
     const atual = lido || snapshotVazio();
     const next = fn(atual) || atual;
@@ -1015,8 +1073,12 @@ const LocalJogo = (() => {
     const partidas = [...(s.rodadasFinalizadas || [])];
     const semTimes = partidas.find((p) => p.timeA?.id == null || p.timeB?.id == null);
     if (semTimes) {
-      throw new Error(
-        `A rodada ${semTimes.numeroRodada || ""} está sem os times. Cancele essa rodada em Corrigir partidas e marque de novo.`
+      // 422: não é rede, repetir o envio não resolve
+      throw Object.assign(
+        new Error(
+          `A rodada ${semTimes.numeroRodada || ""} está sem os times. Cancele essa rodada em Corrigir partidas e marque de novo.`
+        ),
+        { status: 422 }
       );
     }
     return {
@@ -1473,6 +1535,8 @@ const LocalJogo = (() => {
     atrasadoPara,
     confirmarEnvio,
     assumirSobreConta,
+    religarPelada,
+    contemTudoDe,
     temPartidaAberta,
     temRodadasOuPartida,
     temTimesOuRodadas,
