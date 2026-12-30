@@ -16,6 +16,8 @@
       try {
         localStorage.setItem("pelada_tema", "light");
       } catch (_) { }
+      var m = String(location.hash || "").match(/^#\/sumula\/([A-Za-z0-9_-]{16,32})$/);
+      if (m) location.replace("sumula.html?token=" + encodeURIComponent(m[1]));
     })();
   </script>
   <link rel="stylesheet" href="css/estilo.css?v=20261230d" />

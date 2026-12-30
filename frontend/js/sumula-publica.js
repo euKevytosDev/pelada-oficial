@@ -1,0 +1,497 @@
+/**
+ * Página pública da súmula: só leitura do snapshot sanitizado.
+ * Token vem de ?token= ou do hash #/sumula/{token} combinado no Passo 2.
+ */
+const SumulaPublica = (() => {
+  const TOKEN_RE = /^[A-Za-z0-9_-]{16,32}$/;
+  const API_PROD = "https://147.15.38.121.sslip.io/api";
+  const APP_WEB = "./index.html";
+  const APP_PLAY = "https://play.google.com/store/apps/details?id=com.rkds.reidapelada";
+  const MARCA = "Rei da Pelada";
+  const LARGURA = 1080;
+  const ALTURA = 1920;
+  const CHAVES_PROIBIDAS = new Set([
+    "id", "jogadorid", "usuarioid", "usuario", "email", "telefone", "whatsapp",
+    "phone", "celular", "senha", "senhahash", "token", "revisao", "revisaoorigem",
+    "chaveidempotencia", "googleid", "peladaid",
+  ]);
+  const CATEGORIAS = [
+    { id: "geral", titulo: "Resumo Geral" },
+    { id: "artilheiro", titulo: "Artilheiro" },
+    { id: "craque", titulo: "Craque" },
+    { id: "garcom", titulo: "Garçom" },
+    { id: "luva", titulo: "Luva de Ouro" },
+    { id: "campeao", titulo: "Campeão" },
+  ];
+
+  function apiBase(hostname) {
+    const host = hostname || (typeof location !== "undefined" ? location.hostname : "");
+    if (typeof localStorage !== "undefined") {
+      const salvo = localStorage.getItem("pelada_api");
+      if (salvo) return salvo;
+    }
+    if (["localhost", "127.0.0.1"].includes(host)) return "http://localhost:8080/api";
+    return API_PROD;
+  }
+
+  function tokenDaLocalizacao(loc) {
+    const alvo = loc || (typeof location !== "undefined" ? location : {});
+    const busca = String(alvo.search || "");
+    const hash = String(alvo.hash || "");
+    const query = new URLSearchParams(busca.startsWith("?") ? busca.slice(1) : busca);
+    const doQuery = String(query.get("token") || "").trim();
+    if (TOKEN_RE.test(doQuery)) return doQuery;
+    const m = hash.match(/#\/sumula\/([A-Za-z0-9_-]{16,32})/);
+    return m ? m[1] : "";
+  }
+
+  function mensagemErro(status) {
+    if (Number(status) === 410) {
+      return {
+        titulo: "Este link não está mais disponível",
+        texto: "A súmula saiu do ar. Peça um link novo ao organizador.",
+      };
+    }
+    return {
+      titulo: "Súmula não encontrada",
+      texto: "Confira o link ou peça ao organizador para publicar de novo.",
+    };
+  }
+
+  function chaveProibida(chave) {
+    return CHAVES_PROIBIDAS.has(String(chave || "").replace(/_/g, "").toLowerCase());
+  }
+
+  function limpar(valor) {
+    if (valor == null) return valor;
+    if (Array.isArray(valor)) return valor.map(limpar);
+    if (typeof valor === "object") {
+      const saida = {};
+      Object.keys(valor).forEach((k) => {
+        if (chaveProibida(k)) return;
+        saida[k] = limpar(valor[k]);
+      });
+      return saida;
+    }
+    if (typeof valor === "string") {
+      return valor
+        .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[oculto]")
+        .replace(/(?:\+?55\s*)?(?:\(?\d{2}\)?\s*)?(?:9\s*)?\d{4}[-\s]?\d{4}/g, "[oculto]");
+    }
+    return valor;
+  }
+
+  function parseSnapshot(bruto) {
+    const origem = typeof bruto === "string" ? JSON.parse(bruto) : bruto || {};
+    const limpo = limpar(origem);
+    const pelada = limpo.pelada && typeof limpo.pelada === "object" ? limpo.pelada : {};
+    return {
+      versao: Number(limpo.versao) || 1,
+      pelada: {
+        nome: String(pelada.nome || "Pelada").trim() || "Pelada",
+        status: String(pelada.status || "").trim(),
+        criadaEm: pelada.criadaEm || null,
+        encerradaEm: pelada.encerradaEm || null,
+        quantidadeTimes: pelada.quantidadeTimes || null,
+      },
+      organizador: String(limpo.organizador || pelada.organizador || "").trim(),
+      classificacao: Array.isArray(limpo.classificacao) ? limpo.classificacao : [],
+      partidas: Array.isArray(limpo.partidas) ? limpo.partidas : [],
+      artilharia: Array.isArray(limpo.artilharia) ? limpo.artilharia : [],
+      premios: limpo.premios && typeof limpo.premios === "object" ? limpo.premios : {},
+      observacoes: Array.isArray(limpo.observacoes) ? limpo.observacoes : [],
+      penaltis: limpo.penaltis || null,
+      pdf: limpo.pdf && typeof limpo.pdf === "object" ? limpo.pdf : {},
+    };
+  }
+
+  function escapar(texto) {
+    return String(texto ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function dataBr(iso) {
+    if (!iso) return "";
+    const s = String(iso);
+    const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? `${m[3]}/${m[2]}/${m[1]}` : s.slice(0, 10);
+  }
+
+  function nomePremio(premio) {
+    return String(premio?.nome || "").trim();
+  }
+
+  function detalhePremio(premio) {
+    return String(premio?.detalhe || "").trim();
+  }
+
+  function luva(premios) {
+    return premios?.goleiroCampeaoPenaltis?.nome ? premios.goleiroCampeaoPenaltis : premios?.luvaDeOuro;
+  }
+
+  function pdfDisponivel(snap) {
+    const pdf = snap?.pdf || {};
+    return !!(pdf.url || pdf.temFotos || (pdf.paginas != null && Number(pdf.paginas) > 0));
+  }
+
+  function iniciais(nome) {
+    const partes = String(nome || "")
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+    if (!partes.length) return "RP";
+    if (partes.length === 1) return partes[0].slice(0, 2).toUpperCase();
+    return (partes[0][0] + partes[partes.length - 1][0]).toUpperCase();
+  }
+
+  function premioDaCategoria(snap, id) {
+    const p = snap?.premios || {};
+    if (id === "artilheiro") return p.artilheiro || p.bolaDeOuro || null;
+    if (id === "craque") return p.craque || null;
+    if (id === "garcom") return p.garcom || null;
+    if (id === "luva") return luva(p);
+    if (id === "campeao") return p.campeao || null;
+    return null;
+  }
+
+  function categoriasDisponiveis(snap) {
+    return CATEGORIAS.filter((c) => {
+      if (c.id === "geral") return true;
+      return !!nomePremio(premioDaCategoria(snap, c.id));
+    }).map((c) => ({
+      ...c,
+      nome: c.id === "geral" ? snap?.pelada?.nome || "Pelada" : nomePremio(premioDaCategoria(snap, c.id)),
+      detalhe: c.id === "geral" ? "" : detalhePremio(premioDaCategoria(snap, c.id)),
+    }));
+  }
+
+  function htmlErro(status) {
+    const m = mensagemErro(status);
+    return `
+      <section class="sp-estado" role="alert">
+        <p class="sp-kicker">Súmula pública</p>
+        <h2>${escapar(m.titulo)}</h2>
+        <p>${escapar(m.texto)}</p>
+        <a class="sp-cta" href="${APP_WEB}">Abrir o Rei da Pelada</a>
+      </section>`;
+  }
+
+  function htmlPlacar(snap) {
+    const linhas = snap.classificacao || [];
+    if (!linhas.length) return `<p class="sp-vazio">Sem classificação nesta súmula.</p>`;
+    return `
+      <div class="sp-tabela-wrap">
+        <table class="sp-tabela">
+          <thead><tr><th>#</th><th>Time</th><th>P</th><th>J</th><th>SG</th></tr></thead>
+          <tbody>
+            ${linhas
+              .map(
+                (t, i) => `<tr class="${i === 0 ? "lider" : ""}">
+                  <td>${escapar(t.posicao ?? i + 1)}</td>
+                  <td><span class="sp-cor" style="background:${escapar(t.cor || "#1faa6c")}"></span>${escapar(t.nome)}</td>
+                  <td>${escapar(t.pontos ?? 0)}</td>
+                  <td>${escapar(t.jogos ?? 0)}</td>
+                  <td>${escapar(t.saldo ?? 0)}</td>
+                </tr>`
+              )
+              .join("")}
+          </tbody>
+        </table>
+      </div>`;
+  }
+
+  function htmlRodadas(snap) {
+    const partidas = snap.partidas || [];
+    if (!partidas.length) return `<p class="sp-vazio">Nenhuma rodada registrada.</p>`;
+    return partidas
+      .map((p) => {
+        const detalhe = String(p.detalhe || "")
+          .split(/\n/)
+          .map((l) => l.trim())
+          .filter(Boolean);
+        return `<article class="sp-rodada">
+          <header>
+            <span>Rodada ${escapar(p.numero || "")}</span>
+            <strong>${escapar(p.timeA)} ${escapar(p.golsA ?? 0)} × ${escapar(p.golsB ?? 0)} ${escapar(p.timeB)}</strong>
+          </header>
+          ${detalhe.length ? `<ul>${detalhe.map((l) => `<li>${escapar(l)}</li>`).join("")}</ul>` : ""}
+        </article>`;
+      })
+      .join("");
+  }
+
+  function htmlDestaques(snap) {
+    const itens = [
+      ["Campeão", snap.premios?.campeao],
+      ["Artilheiro", snap.premios?.artilheiro || snap.premios?.bolaDeOuro],
+      ["Craque", snap.premios?.craque],
+      ["Garçom", snap.premios?.garcom],
+      ["Luva de Ouro", luva(snap.premios)],
+    ];
+    return `<div class="sp-destaques">${itens
+      .map(([titulo, premio]) => {
+        const nome = nomePremio(premio) || "—";
+        const detalhe = detalhePremio(premio);
+        return `<article class="sp-premio">
+          <p>${escapar(titulo)}</p>
+          <strong>${escapar(nome)}</strong>
+          ${detalhe ? `<span>${escapar(detalhe)}</span>` : ""}
+        </article>`;
+      })
+      .join("")}</div>`;
+  }
+
+  function htmlLeitura(snap) {
+    const data = dataBr(snap.pelada.encerradaEm || snap.pelada.criadaEm);
+    const org = snap.organizador ? `<p class="sp-org">Organizador · ${escapar(snap.organizador)}</p>` : "";
+    const pdfBtn = pdfDisponivel(snap)
+      ? `<button type="button" class="sp-cta sp-cta-sec" id="sp-pdf">Abrir PDF da súmula</button>`
+      : "";
+    return `
+      <header class="sp-hero">
+        <p class="sp-kicker">Súmula pública</p>
+        <h2>${escapar(snap.pelada.nome)}</h2>
+        ${org}
+        ${data ? `<p class="sp-data">${escapar(data)}</p>` : ""}
+      </header>
+      <section class="sp-bloco">
+        <h3>Destaques</h3>
+        ${htmlDestaques(snap)}
+      </section>
+      <section class="sp-bloco">
+        <h3>Placar</h3>
+        ${htmlPlacar(snap)}
+      </section>
+      <section class="sp-bloco">
+        <h3>Rodadas</h3>
+        ${htmlRodadas(snap)}
+      </section>
+      <section class="sp-bloco sp-acoes">
+        <a class="sp-cta" href="${APP_PLAY}" rel="noopener">Baixar o app Rei da Pelada</a>
+        <a class="sp-cta sp-cta-sec" href="${APP_WEB}">Abrir no navegador</a>
+        ${pdfBtn}
+      </section>
+      <section class="sp-bloco" id="sp-estudio">
+        <h3>Story 9:16</h3>
+        <p class="sp-ajuda">Escolha o destaque, coloque sua foto ou use as iniciais, e salve o PNG.</p>
+        <div class="sp-cats" id="sp-cats"></div>
+        <label class="sp-foto-btn">Escolher foto<input type="file" id="sp-foto" accept="image/*" hidden /></label>
+        <canvas id="sp-canvas" class="sp-canvas" width="${LARGURA}" height="${ALTURA}" aria-label="Prévia do Story"></canvas>
+        <button type="button" class="sp-cta" id="sp-exportar">Salvar PNG 9:16</button>
+      </section>
+      <p class="sp-marca">${MARCA}</p>`;
+  }
+
+  function cortar(ctx, texto, max) {
+    const t = String(texto || "");
+    if (ctx.measureText(t).width <= max) return t;
+    let corte = t;
+    while (corte.length > 1 && ctx.measureText(`${corte}…`).width > max) corte = corte.slice(0, -1);
+    return `${corte}…`;
+  }
+
+  function desenharCover(ctx, img, x, y, w, h) {
+    const ir = img.width / Math.max(1, img.height);
+    const r = w / Math.max(1, h);
+    let sx = 0;
+    let sy = 0;
+    let sw = img.width;
+    let sh = img.height;
+    if (ir > r) {
+      sw = img.height * r;
+      sx = (img.width - sw) / 2;
+    } else {
+      sh = img.width / r;
+      sy = (img.height - sh) / 2;
+    }
+    ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+  }
+
+  function desenharStory(ctx, snap, categoria, foto) {
+    const cat = categoriasDisponiveis(snap).find((c) => c.id === categoria) || categoriasDisponiveis(snap)[0];
+    const fundo = ctx.createLinearGradient(0, 0, 0, ALTURA);
+    fundo.addColorStop(0, "#071a14");
+    fundo.addColorStop(0.45, "#0b3d2e");
+    fundo.addColorStop(1, "#146b4a");
+    ctx.fillStyle = fundo;
+    ctx.fillRect(0, 0, LARGURA, ALTURA);
+
+    ctx.fillStyle = "rgba(245, 197, 24, 0.95)";
+    ctx.font = "700 36px 'Barlow Condensed', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("REI DA PELADA", LARGURA / 2, 120);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "700 42px 'DM Sans', sans-serif";
+    ctx.fillText(cortar(ctx, snap.pelada.nome, 860), LARGURA / 2, 180);
+
+    const cx = LARGURA / 2;
+    const cy = 620;
+    const raio = 280;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, raio, 0, Math.PI * 2);
+    ctx.closePath();
+    ctx.clip();
+    if (foto) desenharCover(ctx, foto, cx - raio, cy - raio, raio * 2, raio * 2);
+    else {
+      ctx.fillStyle = "#0f4f3b";
+      ctx.fillRect(cx - raio, cy - raio, raio * 2, raio * 2);
+      ctx.fillStyle = "#f5c518";
+      ctx.font = "700 160px 'Barlow Condensed', sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(iniciais(cat.nome), cx, cy);
+    }
+    ctx.restore();
+    ctx.beginPath();
+    ctx.arc(cx, cy, raio + 10, 0, Math.PI * 2);
+    ctx.strokeStyle = "#1faa6c";
+    ctx.lineWidth = 10;
+    ctx.stroke();
+
+    ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = "#f5c518";
+    ctx.font = "700 40px 'Barlow Condensed', sans-serif";
+    ctx.fillText(String(cat.titulo || "").toUpperCase(), LARGURA / 2, 1020);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "700 78px 'Barlow Condensed', sans-serif";
+    ctx.fillText(cortar(ctx, cat.nome, 900), LARGURA / 2, 1110);
+
+    if (cat.detalhe) {
+      ctx.fillStyle = "rgba(216, 245, 231, 0.92)";
+      ctx.font = "500 36px 'DM Sans', sans-serif";
+      ctx.fillText(cortar(ctx, cat.detalhe, 860), LARGURA / 2, 1170);
+    }
+
+    if (cat.id === "geral") {
+      const linhas = [
+        ["Campeão", nomePremio(snap.premios?.campeao)],
+        ["Artilheiro", nomePremio(snap.premios?.artilheiro || snap.premios?.bolaDeOuro)],
+        ["Craque", nomePremio(snap.premios?.craque)],
+        ["Garçom", nomePremio(snap.premios?.garcom)],
+        ["Luva de Ouro", nomePremio(luva(snap.premios))],
+      ];
+      ctx.font = "500 34px 'DM Sans', sans-serif";
+      linhas.forEach((linha, i) => {
+        if (!linha[1]) return;
+        ctx.fillStyle = "rgba(245, 197, 24, 0.9)";
+        ctx.fillText(linha[0], LARGURA / 2, 1240 + i * 70);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(cortar(ctx, linha[1], 860), LARGURA / 2, 1276 + i * 70);
+      });
+    }
+
+    ctx.fillStyle = "rgba(255,255,255,0.78)";
+    ctx.font = "500 28px 'DM Sans', sans-serif";
+    ctx.fillText(MARCA, LARGURA / 2, 1840);
+  }
+
+  async function buscar(token, fetchFn = fetch, hostname) {
+    const r = await fetchFn(`${apiBase(hostname)}/public/sumulas/${encodeURIComponent(token)}`);
+    if (r.status === 200) return { ok: true, snap: parseSnapshot(await r.json()) };
+    return { ok: false, status: r.status === 410 ? 410 : 404 };
+  }
+
+  async function iniciar() {
+    const raiz = document.getElementById("sumula-publica-app");
+    if (!raiz) return;
+    const token = tokenDaLocalizacao(location);
+    if (!token) {
+      raiz.innerHTML = htmlErro(404);
+      return;
+    }
+    try {
+      const resultado = await buscar(token);
+      if (!resultado.ok) {
+        raiz.innerHTML = htmlErro(resultado.status);
+        return;
+      }
+      montarPagina(raiz, resultado.snap);
+    } catch (_) {
+      raiz.innerHTML = htmlErro(404);
+    }
+  }
+
+  function montarPagina(raiz, snap) {
+    raiz.innerHTML = htmlLeitura(snap);
+    const catsEl = document.getElementById("sp-cats");
+    const canvas = document.getElementById("sp-canvas");
+    const ctx = canvas.getContext("2d");
+    let categoria = "geral";
+    let foto = null;
+    const pintarCats = () => {
+      catsEl.innerHTML = categoriasDisponiveis(snap)
+        .map(
+          (c) =>
+            `<button type="button" class="sp-cat${c.id === categoria ? " ativa" : ""}" data-cat="${c.id}">${escapar(c.titulo)}</button>`
+        )
+        .join("");
+    };
+    const pintar = () => desenharStory(ctx, snap, categoria, foto);
+    pintarCats();
+    pintar();
+    catsEl.addEventListener("click", (ev) => {
+      const btn = ev.target.closest("[data-cat]");
+      if (!btn) return;
+      categoria = btn.getAttribute("data-cat");
+      pintarCats();
+      pintar();
+    });
+    document.getElementById("sp-foto")?.addEventListener("change", (ev) => {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        foto = img;
+        pintar();
+        URL.revokeObjectURL(url);
+      };
+      img.src = url;
+    });
+    document.getElementById("sp-exportar")?.addEventListener("click", () => {
+      canvas.toBlob((blob) => {
+        if (!blob) return;
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `Story ${snap.pelada.nome} ${categoria}.png`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+      }, "image/png");
+    });
+    document.getElementById("sp-pdf")?.addEventListener("click", () => {
+      const url = snap.pdf && snap.pdf.url;
+      if (url) window.open(url, "_blank", "noopener");
+      else window.print();
+    });
+  }
+
+  return {
+    TOKEN_RE,
+    LARGURA,
+    ALTURA,
+    MARCA,
+    apiBase,
+    tokenDaLocalizacao,
+    mensagemErro,
+    parseSnapshot,
+    htmlLeitura,
+    htmlErro,
+    iniciais,
+    categoriasDisponiveis,
+    pdfDisponivel,
+    desenharStory,
+    buscar,
+    iniciar,
+  };
+})();
+
+if (typeof document !== "undefined" && document.body) {
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => SumulaPublica.iniciar());
+  else SumulaPublica.iniciar();
+}

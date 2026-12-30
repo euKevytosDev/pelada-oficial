@@ -1,0 +1,104 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { novoContexto, rodar, js } = require("./apoio");
+
+function pagina() {
+  const c = novoContexto({ usuario: null });
+  c.URLSearchParams = URLSearchParams;
+  rodar(c, js("sumula-publica.js"));
+  return c;
+}
+
+const SNAPSHOT = {
+  versao: 1,
+  pelada: { id: 44, nome: "Terça", status: "ENCERRADA", revisao: 9, encerradaEm: "2026-12-29T21:00:00" },
+  classificacao: [
+    { id: 7, posicao: 1, nome: "Azul", pontos: 7, jogos: 3, saldo: 4, cor: "#0D47A1" },
+    { posicao: 2, nome: "Verde", pontos: 3, jogos: 3, saldo: -4 },
+  ],
+  partidas: [{ id: 12, numero: 1, timeA: "Azul", timeB: "Verde", golsA: 3, golsB: 1, detalhe: "Gol: Ana" }],
+  premios: {
+    campeao: { nome: "Azul", detalhe: "7 pts" },
+    artilheiro: { nome: "Ana", detalhe: "4 gols" },
+    craque: { nome: "Bia", detalhe: "12 pts" },
+    garcom: { nome: "Caio", detalhe: "3 assistências" },
+    luvaDeOuro: { nome: "Gil", detalhe: "2 sofridos" },
+  },
+  observacoes: [{ id: 3, jogadorId: 8, jogadorNome: "Ana", texto: "avisar dono@teste.app ou 11 99999-0000" }],
+  email: "dono@teste.app",
+  pdf: { temFotos: false, paginas: null },
+};
+
+test("súmula pública: lê o token do hash e da query", () => {
+  const c = pagina();
+  c.__loc = { search: "?token=w2kEMkxt7Vwk2rMQ8dNVuA", hash: "" };
+  assert.equal(rodar(c, "SumulaPublica.tokenDaLocalizacao(__loc)"), "w2kEMkxt7Vwk2rMQ8dNVuA");
+  c.__loc = { search: "", hash: "#/sumula/w2kEMkxt7Vwk2rMQ8dNVuA" };
+  assert.equal(rodar(c, "SumulaPublica.tokenDaLocalizacao(__loc)"), "w2kEMkxt7Vwk2rMQ8dNVuA");
+  c.__loc = { search: "?token=curto", hash: "" };
+  assert.equal(rodar(c, "SumulaPublica.tokenDaLocalizacao(__loc)"), "");
+});
+
+test("súmula pública: parser tira IDs, e-mail e telefone", () => {
+  const c = pagina();
+  c.__snap = SNAPSHOT;
+  const lido = rodar(c, "SumulaPublica.parseSnapshot(__snap)");
+  assert.equal(lido.pelada.nome, "Terça");
+  assert.equal(lido.pelada.id, undefined);
+  assert.equal(lido.classificacao[0].id, undefined);
+  assert.equal(lido.partidas[0].id, undefined);
+  const json = JSON.stringify(lido);
+  assert.equal(json.includes("dono@teste.app"), false);
+  assert.equal(json.includes("99999-0000"), false);
+  assert.equal(json.includes("jogadorId"), false);
+  assert.equal(lido.observacoes[0].texto.includes("[oculto]"), true);
+});
+
+test("súmula pública: HTML mostra placar, rodadas e destaques", () => {
+  const c = pagina();
+  c.__snap = rodar(c, `SumulaPublica.parseSnapshot(${JSON.stringify(SNAPSHOT)})`);
+  const html = rodar(c, "SumulaPublica.htmlLeitura(__snap)");
+  assert.match(html, /Terça/);
+  assert.match(html, /Azul/);
+  assert.match(html, /3 × 1/);
+  assert.match(html, /Campeão/);
+  assert.match(html, /Artilheiro/);
+  assert.match(html, /Craque/);
+  assert.match(html, /Garçom/);
+  assert.match(html, /Luva de Ouro/);
+  assert.match(html, /Baixar o app Rei da Pelada/);
+  assert.equal(html.includes("dono@teste.app"), false);
+  assert.equal(html.includes("sp-pdf"), false);
+});
+
+test("súmula pública: 404 e 410 têm mensagem limpa", () => {
+  const c = pagina();
+  const e404 = rodar(c, "SumulaPublica.htmlErro(404)");
+  const e410 = rodar(c, "SumulaPublica.htmlErro(410)");
+  assert.match(e404, /Súmula não encontrada/);
+  assert.match(e410, /não está mais disponível/);
+  assert.equal(e404.includes("token"), false);
+  assert.equal(e410.includes("revogado_em"), false);
+  assert.equal(rodar(c, "SumulaPublica.mensagemErro(500).titulo"), "Súmula não encontrada");
+});
+
+test("súmula pública: categorias do story e iniciais de fallback", () => {
+  const c = pagina();
+  c.__snap = rodar(c, `SumulaPublica.parseSnapshot(${JSON.stringify(SNAPSHOT)})`);
+  const cats = rodar(c, "SumulaPublica.categoriasDisponiveis(__snap).map((c) => c.id).join(',')");
+  assert.equal(cats, "geral,artilheiro,craque,garcom,luva,campeao");
+  assert.equal(rodar(c, "SumulaPublica.iniciais('Ana Clara')"), "AC");
+  assert.equal(rodar(c, "SumulaPublica.iniciais('Gil')"), "GI");
+  assert.equal(rodar(c, "SumulaPublica.LARGURA"), 1080);
+  assert.equal(rodar(c, "SumulaPublica.ALTURA"), 1920);
+  assert.equal(rodar(c, "SumulaPublica.pdfDisponivel(__snap)"), false);
+  c.__snap.pdf = { temFotos: true, paginas: 2 };
+  assert.equal(rodar(c, "SumulaPublica.pdfDisponivel(__snap)"), true);
+});
+
+test("súmula pública: PDF aparece só quando o payload traz o arquivo", () => {
+  const c = pagina();
+  c.__snap = rodar(c, `SumulaPublica.parseSnapshot(${JSON.stringify({ ...SNAPSHOT, pdf: { url: "https://exemplo/sumula.pdf", paginas: 2 } })})`);
+  const html = rodar(c, "SumulaPublica.htmlLeitura(__snap)");
+  assert.match(html, /Abrir PDF da súmula/);
+});
