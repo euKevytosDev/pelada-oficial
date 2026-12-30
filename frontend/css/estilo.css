@@ -1874,6 +1874,27 @@ html[data-theme="dark"] .btn-apagar {
   -webkit-backdrop-filter: blur(8px);
 }
 
+/* No elenco, Home/Elenco acompanham a rolagem da lista */
+body:has(#tela-elenco.ativa) .nav-home:not(.oculto) {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+}
+
+body:has(#tela-elenco.ativa) .nav-home.presa {
+  margin: 0 -16px 14px;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) 16px 10px;
+  border-radius: 0;
+  background: linear-gradient(180deg, #0c4332 0%, #0b3d2e 100%);
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 12px 28px rgba(7, 26, 20, 0.22);
+}
+
+html[data-theme="dark"] body:has(#tela-elenco.ativa) .nav-home.presa {
+  background: linear-gradient(180deg, #0a241c 0%, #071a14 100%);
+}
+
 .nav-home-btn {
   min-height: 44px;
   border: none;

@@ -42,6 +42,7 @@ function mostrarTela(id) {
       if (ativo) btn.setAttribute("aria-current", "page");
       else btn.removeAttribute("aria-current");
     });
+    atualizarNavHomePresa();
   }
   gravarPontoRetomada();
   atualizarBloqueiosDeJogo();
@@ -71,6 +72,17 @@ function mostrarTela(id) {
   };
   document.getElementById("subtitulo-tela").textContent = titulos[id] || "";
 }
+
+function atualizarNavHomePresa() {
+  const nav = document.getElementById("nav-home");
+  if (!nav) return;
+  const noElenco = telaAtivaId() === "tela-elenco" && !nav.classList.contains("oculto");
+  const topo = typeof nav.getBoundingClientRect === "function" ? nav.getBoundingClientRect().top : 1;
+  const presa = noElenco && (window.scrollY || 0) > 8 && topo <= 0.5;
+  nav.classList.toggle("presa", presa);
+}
+
+window.addEventListener("scroll", atualizarNavHomePresa, { passive: true });
 
 function toast(mensagem) {
   const el = document.getElementById("toast");
@@ -5164,10 +5176,14 @@ document.getElementById("nav-home")?.addEventListener("click", async (e) => {
   try {
     if (btn.dataset.nav === "tela-elenco") {
       await abrirTelaElenco();
+      window.scrollTo(0, 0);
+      atualizarNavHomePresa();
       return;
     }
     if (!podeSairDoElenco()) return;
     await entrarNaHome();
+    window.scrollTo(0, 0);
+    atualizarNavHomePresa();
   } catch (err) {
     toast(err.message);
   }
