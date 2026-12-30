@@ -2308,9 +2308,39 @@ td.num, th.num {
 
 .acoes-share {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: 1fr 1fr;
   gap: 8px;
   margin-bottom: 14px;
+}
+
+.btn-stories {
+  border: 0;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #1a5c42 0%, #0b3d2e 100%);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  min-height: 48px;
+  box-shadow: 0 10px 22px rgba(7, 26, 20, 0.22);
+}
+
+.btn-stories:active {
+  transform: scale(0.98);
+}
+
+.modal-stories-caixa {
+  max-height: min(92dvh, 860px);
+  overflow: auto;
+}
+
+.stories-preview {
+  display: block;
+  width: min(100%, 280px);
+  justify-self: center;
+  border-radius: 18px;
+  border: 1px solid var(--linha);
+  box-shadow: var(--sombra);
+  background: #071a14;
 }
 
 .resumo-oficial {
