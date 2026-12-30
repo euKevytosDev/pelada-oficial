@@ -674,10 +674,16 @@ html[data-theme="dark"] .config-seg-btn.ativa {
 }
 
 .cfg-conta-linha {
-  margin: 0;
+  margin: 0 0 12px;
   font-size: 0.9rem;
   color: var(--texto);
   word-break: break-word;
+}
+
+#cfg-conta-bloco .btn-block + .btn-block,
+#cfg-conta-bloco .btn-block + a.btn-block,
+#cfg-conta-bloco a.btn-block + .btn-block {
+  margin-top: 10px;
 }
 
 .config-sobre {
