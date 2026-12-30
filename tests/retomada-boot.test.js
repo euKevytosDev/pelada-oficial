@@ -166,7 +166,8 @@ test("force-stop: súmula antiga não prende a abertura", async () => {
   t.storage.setItem(PONTO, JSON.stringify({ ...t.ponto(), ts: Date.now() - 2 * 60 * 60 * 1000 }));
   const novo = await reabrirApp({ storage: t.storage, api: SEM_REDE });
   assert.equal(novo.r("telaAtivaId()"), "tela-inicio");
-  assert.equal(novo.c.document.getElementById("box-sumula-pendente").classList.contains("oculto"), false);
+  assert.equal(novo.r("sumulasPorEnviar().length"), 1, "continua guardada, sem aviso");
+  assert.deepEqual([...novo.r("toasts")], []);
 });
 
 test("force-stop: o ponto de uma conta não vale para outra", async () => {
@@ -316,7 +317,7 @@ for (const [caso, mudar] of [
     assert.equal(await t.r("sincronizarJogoAgora()"), false);
     assert.equal(t.r("chamadas.length"), 1);
     assert.equal(t.r("lerSyncJogoPendente().conflito"), true);
-    assert.equal(t.c.document.getElementById("btn-reenviar-jogo").textContent, "Escolher versão");
+    assert.equal(t.c.document.getElementById("btn-escolher-versao").classList.contains("oculto"), false);
   });
 }
 

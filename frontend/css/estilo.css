@@ -1897,32 +1897,8 @@ html[data-theme="dark"] .btn-apagar {
   transform: scale(0.98);
 }
 
-.aviso-sumula-pendente {
-  border: 1px solid rgba(245, 197, 24, 0.55);
-  background: linear-gradient(180deg, rgba(245, 197, 24, 0.14), var(--bg-card));
-}
-
-.aviso-sumula-titulo {
-  margin: 0;
-  font-weight: 800;
-  color: var(--texto);
-}
-
 #aviso-nova-pelada {
   color: var(--texto);
-}
-
-.aviso-sumula-pendente .dica {
-  text-align: left;
-  margin: 6px 0 12px;
-  color: var(--texto);
-  opacity: 0.8;
-}
-
-.aviso-sumula-acoes {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
 }
 
 .aviso-elenco-pelada {

@@ -308,7 +308,6 @@ const ITEM = { peladaId: 9, nome: "Nove", payload: { jogadores: [{}], times: [{}
 for (const [caso, preparar] of [
   ["jogo no celular", (t) => jogoLocal(t)],
   ["jogo avulso", (t) => jogoLocal(t, null)],
-  ["súmula na fila", (t) => ((t.c.__i = ITEM), t.r("enfileirarSyncEncerrar(__i)"))],
   ["jogo ilegível", (t) => (jogoLocal(t), t.r("mostrarTela('tela-times')"), t.storage.setItem(JOGO, "{quebrado"), t.r("LocalJogo.limpar()"))],
 ]) {
   test(`Home sem resposta da conta mantém Continuar: ${caso}`, async () => {
@@ -324,6 +323,19 @@ test("Home sem resposta e sem nada no celular não mostra Continuar", async () =
   const t = app(conta(), { ativa: 0 });
   await t.r("entrarNaHome()");
   assert.equal(t.visivel("box-continuar"), false);
+});
+
+test("Home com mudança ou súmula por enviar não fala em envio", async () => {
+  const t = app(conta(), { sync: 0 });
+  jogoLocal(t);
+  await t.r("sincronizarJogoAgora()");
+  t.c.__i = ITEM;
+  t.r("enfileirarSyncEncerrar(__i)");
+  await t.r("entrarNaHome()");
+  assert.equal(t.r("temSyncJogoPendente()"), true);
+  assert.equal(t.visivel("faixa-envio"), false);
+  assert.doesNotMatch(textoContinuar(t), /neste celular|enviar/i);
+  assert.deepEqual(t.toasts(), []);
 });
 
 test("Home com a conta respondendo não fala em modo offline", async () => {
@@ -358,11 +370,11 @@ test("faixa: aparece ao finalizar a rodada e só some com a confirmação", asyn
   assert.equal(t.visivel("faixa-envio"), true);
   assert.match(t.el("txt-faixa-envio").textContent, /^Salvo neste celular\. Enviaremos para a conta em instantes\.$/);
 
-  await t.clicar("btn-reenviar-jogo");
+  await t.r("sincronizarJogoAgora()");
   assert.equal(t.visivel("faixa-envio"), true);
 
   t.falhas = {};
-  await t.clicar("btn-reenviar-jogo");
+  await t.r("sincronizarJogoAgora()");
   assert.equal(t.visivel("faixa-envio"), false);
   assert.equal(t.enviados[0].partidas.length, 1);
 });
@@ -423,27 +435,25 @@ test("súmula offline: aviso e faixa dizem que o envio está pendente", async ()
   await t.r("encerrarPelada()");
   // Já na abertura da súmula, sem esperar o envio falhar
   assert.equal(t.tela(), "tela-fim");
-  assert.match(t.toasts().at(-1), /^Pelada finalizada\. Súmula salva neste celular$/);
+  assert.match(t.toasts().at(-1), /^Pelada finalizada$/);
   assert.equal(t.visivel("faixa-envio"), true);
   assert.match(t.el("txt-faixa-envio").textContent, /^Súmula salva neste celular\. Enviaremos para a conta quando a internet voltar\.$/);
   assert.equal(t.visivel("status-sync-fim"), false);
 
   await t.r("sincronizarEncerrarPendente()");
   assert.equal(t.visivel("faixa-envio"), true);
-  assert.equal(t.el("btn-reenviar-jogo").disabled, false);
   assert.equal(t.visivel("status-sync-fim"), false);
 });
 
-test("súmula offline: Enviar agora envia, some a faixa e mostra que está na conta", async () => {
+test("súmula offline: o reenvio some com a faixa e mostra que está na conta", async () => {
   const t = app(conta(), { sync: 0 });
   await finalizarPelada(t);
-  await t.clicar("btn-reenviar-jogo");
-  assert.match(t.toasts().at(-1), /Sem conexão com a conta agora/);
+  await t.r("sincronizarEncerrarPendente()");
   assert.equal(t.visivel("faixa-envio"), true);
 
   t.falhas = {};
   t.r("PeladaAPI.sincronizarCompleta = async () => ({ pelada: { id: 7, nome: 'Local' } })");
-  await t.clicar("btn-reenviar-jogo");
+  await t.r("sincronizarEncerrarPendente()");
   assert.equal(t.r("lerFilaSyncEncerrar().length"), 0);
   assert.equal(t.visivel("faixa-envio"), false);
   assert.equal(t.visivel("status-sync-fim"), true);
@@ -459,11 +469,9 @@ test("súmula: envio em andamento e envio que falha com internet", async () => {
   const envio = finalizarPelada(t);
   await esperar();
   assert.match(t.el("txt-faixa-envio").textContent, /Enviando para a conta/);
-  assert.equal(t.el("btn-reenviar-jogo").disabled, true);
   falharEnvio(new Error("sem rede"));
   await envio;
   assert.match(t.el("txt-faixa-envio").textContent, /Enviaremos para a conta/);
-  assert.equal(t.el("btn-reenviar-jogo").disabled, false);
 });
 
 test("súmula: a faixa não aparece ao abrir outra, já salva na conta", async () => {

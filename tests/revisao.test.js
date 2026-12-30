@@ -323,7 +323,7 @@ test("conflito: a faixa pede escolha e nada do celular se perde", async () => {
   t.r("atualizarFaixaEnvio()");
   assert.equal(t.pendente().conflito, true);
   assert.match(t.el("txt-faixa-envio").textContent, /^Salvo neste celular\. Esta pelada também mudou em outro aparelho\.$/);
-  assert.equal(t.el("btn-reenviar-jogo").textContent, "Escolher versão");
+  assert.equal(t.el("btn-escolher-versao").classList.contains("oculto"), false);
   assert.equal(t.jogo().observacoes[0].texto, "daqui");
 });
 
@@ -332,7 +332,7 @@ test("conflito: manter a deste celular parte da revisão da conta e autoriza a t
   t.r(`PeladaAPI.buscar = async () => ({ id: 7, status: "EM_ANDAMENTO", revisao: 90 });
        PeladaAPI.listarPartidas = async () => [{ id: 501 }, { id: 502 }];
        escolherOpcao = async () => "celular";`);
-  const clique = t.clicar("btn-reenviar-jogo");
+  const clique = t.clicar("btn-escolher-versao");
   while (t.syncs().length < 3) await solta();
   const { corpo, responder } = t.syncs()[2];
   assert.equal(corpo.revisaoBase, 90);
@@ -356,7 +356,7 @@ const daConta = `
 test("conflito: usar a da conta guarda uma cópia da deste celular", async () => {
   const t = await emConflito();
   t.r(daConta);
-  await t.clicar("btn-reenviar-jogo");
+  await t.clicar("btn-escolher-versao");
   assert.equal(t.jogo().nome, "Da conta");
   assert.deepEqual([t.jogo().revisao, t.jogo().revisaoBase], [90, 90]);
   assert.equal(t.pendente(), null);
@@ -369,7 +369,7 @@ test("conflito: desistir da confirmação não muda nada", async () => {
   t.r(daConta);
   t.c.resposta = false;
   const antes = t.storage.getItem(JOGO);
-  await t.clicar("btn-reenviar-jogo");
+  await t.clicar("btn-escolher-versao");
   assert.equal(t.storage.getItem(JOGO), antes);
   assert.equal(t.pendente().conflito, true);
 });
@@ -379,7 +379,7 @@ test("importação: conta mudou durante a leitura, nada é gravado", async () =>
   t.r(daConta);
   t.r("__rev = [90, 91]");
   const antes = t.storage.getItem(JOGO);
-  await t.clicar("btn-reenviar-jogo");
+  await t.clicar("btn-escolher-versao");
   assert.equal(t.storage.getItem(JOGO), antes);
   assert.equal(t.r("Cofre.listarQuarentena().length"), 0);
   assert.match(t.toasts().at(-1), /Toque de novo/);

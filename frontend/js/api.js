@@ -193,6 +193,11 @@ const Cofre = (() => {
     if (donoDosLegados() === dono) localStorage.removeItem(base);
   }
 
+  /** Pelo nome completo da chave. Lança erro se não gravou. */
+  function gravarChave(nome, valor) {
+    if (!tentarChave(nome, valor)) throw new Error("Memória do celular cheia: não deu para salvar. Libere espaço e tente de novo.");
+  }
+
   /** Para dados que não podem travar a tela: avisa e devolve false se não coube. */
   function tentar(base, valor, dono = conta()) {
     try {
@@ -275,6 +280,7 @@ const Cofre = (() => {
     gravar,
     tentar,
     tentarChave,
+    gravarChave,
     remover,
     quarentenar,
     guardarCopia,
