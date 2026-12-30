@@ -7,6 +7,7 @@ const CompartilharSumula = (() => {
   const APP_PLAY = "https://play.google.com/store/apps/details?id=com.rkds.reidapelada";
   const APP_SCHEME = "reidapelada";
   const TOKEN_RE = /^[A-Za-z0-9_-]{16,32}$/;
+  const PAGINA_PUBLICA = "https://eukevytosdev.github.io/pelada-oficial";
 
   function chaveLocal(peladaId, usuarioId) {
     const uid = usuarioId != null ? String(usuarioId) : "anon";
@@ -34,17 +35,65 @@ const CompartilharSumula = (() => {
     storage.removeItem(chaveLocal(peladaId, usuarioId));
   }
 
+  function appNativo() {
+    try {
+      const cap = typeof window !== "undefined" ? window.Capacitor : null;
+      return !!(cap && typeof cap.isNativePlatform === "function" && cap.isNativePlatform());
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function hostLocal(host) {
+    return host === "localhost" || host === "127.0.0.1";
+  }
+
+  function portaDaOrigem(base) {
+    const direta = String(base.port || "");
+    if (direta) return direta;
+    const origin = String(base.origin || "");
+    const m = origin.match(/:(\d+)$/);
+    return m ? m[1] : "";
+  }
+
+  function desenvolvimentoLocal(base) {
+    if (!hostLocal(String(base.hostname || ""))) return false;
+    const porta = portaDaOrigem(base);
+    return porta !== "" && porta !== "80" && porta !== "443";
+  }
+
+  function origemDoAplicativo(base) {
+    if (appNativo()) return true;
+    const protocol = String(base.protocol || "");
+    const origin = String(base.origin || "");
+    if (/^(capacitor|ionic):/.test(protocol) || /^(capacitor|ionic):/.test(origin)) return true;
+    // No Android o Capacitor abre o app em https://localhost, sem porta de desenvolvimento.
+    return hostLocal(String(base.hostname || "")) && !!origin && !desenvolvimentoLocal(base);
+  }
+
+  function urlPublica(token) {
+    return `${PAGINA_PUBLICA}/sumula.html?token=${encodeURIComponent(token)}`;
+  }
+
   function urlLeitura(token, origem) {
-    const base = origem || {};
+    if (!token) return "";
+    const base = origem || (typeof location !== "undefined" ? location : {});
+    if (origemDoAplicativo(base)) return urlPublica(token);
     const host = String(base.hostname || "");
     const origin = String(base.origin || "");
     const path = String(base.pathname || "/");
     const pasta = path.endsWith("/") ? path : path.replace(/[^/]+$/, "");
-    if (token && origin) return `${origin}${pasta}sumula.html?token=${encodeURIComponent(token)}`;
-    if (["localhost", "127.0.0.1"].includes(host) && token) {
+    if (origin && (!hostLocal(host) || desenvolvimentoLocal(base))) {
+      return `${origin}${pasta}sumula.html?token=${encodeURIComponent(token)}`;
+    }
+    if (hostLocal(host)) {
       return `http://${host}:5599/sumula.html?token=${encodeURIComponent(token)}`;
     }
-    return token ? `https://eukevytosdev.github.io/pelada-oficial/sumula.html?token=${encodeURIComponent(token)}` : "";
+    return urlPublica(token);
+  }
+
+  function urlDaPublicacao(pub, origem) {
+    return urlLeitura(pub && pub.tokenPublico, origem);
   }
 
   function nomePremio(premio) {
@@ -69,7 +118,7 @@ const CompartilharSumula = (() => {
     const bruto = String(url || "").trim();
     if (!bruto) return "";
     try {
-      const u = new URL(bruto, "https://eukevytosdev.github.io/pelada-oficial/");
+      const u = new URL(bruto, `${PAGINA_PUBLICA}/`);
       const query = String(u.searchParams.get("token") || u.searchParams.get("sumula") || "").trim();
       if (TOKEN_RE.test(query)) return query;
       const hash = String(u.hash || "");
@@ -273,14 +322,14 @@ const CompartilharSumula = (() => {
       const peladaId = typeof estado !== "undefined" ? estado.peladaId : null;
       const pub = lerPublicacao(peladaId, localStorage, usuarioId());
       if (!pub) return;
-      const url = pub.urlLeitura || urlLeitura(pub.tokenPublico, location);
+      const url = urlDaPublicacao(pub, location);
       abrirWhatsApp(mensagemGeral(estado.resumoAtual, url, pub.tokenPublico));
     });
     document.getElementById("btn-wa-sumula-curta")?.addEventListener("click", () => {
       const peladaId = typeof estado !== "undefined" ? estado.peladaId : null;
       const pub = lerPublicacao(peladaId, localStorage, usuarioId());
       if (!pub) return;
-      const url = pub.urlLeitura || urlLeitura(pub.tokenPublico, location);
+      const url = urlDaPublicacao(pub, location);
       abrirWhatsApp(mensagemCurta(estado.resumoAtual, url));
     });
     document.getElementById("wa-destaques")?.addEventListener("click", (ev) => {
@@ -289,7 +338,7 @@ const CompartilharSumula = (() => {
       const peladaId = typeof estado !== "undefined" ? estado.peladaId : null;
       const pub = lerPublicacao(peladaId, localStorage, usuarioId());
       if (!pub) return;
-      const url = pub.urlLeitura || urlLeitura(pub.tokenPublico, location);
+      const url = urlDaPublicacao(pub, location);
       abrirWhatsApp(mensagemDestaque(estado.resumoAtual, btn.getAttribute("data-wa-destaque"), url, pub.tokenPublico));
     });
   }
@@ -300,6 +349,7 @@ const CompartilharSumula = (() => {
     gravarPublicacao,
     limparPublicacao,
     urlLeitura,
+    urlDaPublicacao,
     urlApp,
     urlFallbackWeb,
     tokenDoDeepLink,

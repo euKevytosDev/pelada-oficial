@@ -99,6 +99,56 @@ test("compartilhar: url de leitura usa a página pública", () => {
   );
 });
 
+test("compartilhar: no app Android o link não sai com localhost", () => {
+  const c = appShare();
+  c.__loc = {
+    origin: "https://localhost",
+    protocol: "https:",
+    hostname: "localhost",
+    port: "",
+    pathname: "/index.html",
+  };
+  assert.equal(
+    rodar(c, "CompartilharSumula.urlLeitura('TdesR6RMM9XqiHT-YQ_Tew', __loc)"),
+    "https://eukevytosdev.github.io/pelada-oficial/sumula.html?token=TdesR6RMM9XqiHT-YQ_Tew"
+  );
+  c.Capacitor = { isNativePlatform: () => true };
+  c.__locDev = {
+    origin: "http://localhost:5599",
+    protocol: "http:",
+    hostname: "localhost",
+    port: "5599",
+    pathname: "/index.html",
+  };
+  assert.equal(
+    rodar(c, "CompartilharSumula.urlLeitura('TdesR6RMM9XqiHT-YQ_Tew', __locDev)"),
+    "https://eukevytosdev.github.io/pelada-oficial/sumula.html?token=TdesR6RMM9XqiHT-YQ_Tew"
+  );
+  c.__pub = {
+    tokenPublico: "TdesR6RMM9XqiHT-YQ_Tew",
+    urlLeitura: "https://localhost/sumula.html?token=TdesR6RMM9XqiHT-YQ_Tew",
+  };
+  assert.equal(
+    rodar(c, "CompartilharSumula.urlDaPublicacao(__pub, __loc)"),
+    "https://eukevytosdev.github.io/pelada-oficial/sumula.html?token=TdesR6RMM9XqiHT-YQ_Tew"
+  );
+});
+
+test("compartilhar: no navegador local o link continua no servidor de teste", () => {
+  const c = appShare();
+  c.__loc = {
+    origin: "http://localhost:5599",
+    protocol: "http:",
+    hostname: "localhost",
+    port: "5599",
+    pathname: "/index.html",
+  };
+  assert.equal(
+    rodar(c, "CompartilharSumula.urlLeitura('w2kEMkxt7Vwk2rMQ8dNVuA', __loc)"),
+    "http://localhost:5599/sumula.html?token=w2kEMkxt7Vwk2rMQ8dNVuA"
+  );
+});
+
 test("compartilhar: wa.me leva o CTA do app e o fallback web", () => {
   const c = appShare();
   c.__resumo = RESUMO;
