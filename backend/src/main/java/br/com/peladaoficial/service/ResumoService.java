@@ -423,12 +423,12 @@ public class ResumoService {
             premios.put("craque", null);
         }
 
-        int maxAssist = linha.stream()
+        int maxAssist = jogadores.stream()
                 .mapToInt(j -> j.getAssistencias() != null ? j.getAssistencias() : 0)
                 .max()
                 .orElse(0);
         if (maxAssist > 0) {
-            List<Jogador> garcons = linha.stream()
+            List<Jogador> garcons = jogadores.stream()
                     .filter(j -> (j.getAssistencias() != null ? j.getAssistencias() : 0) == maxAssist)
                     .sorted(Comparator.comparing(Jogador::getNome, String.CASE_INSENSITIVE_ORDER))
                     .collect(Collectors.toList());

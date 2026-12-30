@@ -370,9 +370,6 @@ public class SyncCompletaService {
                     throw erro("Assistência não pode ser do mesmo autor do gol");
                 }
                 assistencia = buscar(jogadores, item.getAssistenciaClientId(), "assistência do evento");
-                if (Boolean.TRUE.equals(assistencia.getGoleiro())) {
-                    throw erro("Goleiro não pode dar assistência");
-                }
                 assistencia.setAssistencias(assistencia.getAssistencias() + 1);
             }
         } else if (item.getTipo() == TipoEvento.GOL_CONTRA) {

@@ -165,9 +165,6 @@ public class PartidaService {
                 assistencia = jogadorRepository.findById(request.getAssistenciaId())
                         .orElseThrow(
                                 () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Assistência não encontrada"));
-                if (Boolean.TRUE.equals(assistencia.getGoleiro())) {
-                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Goleiro não pode dar assistência");
-                }
                 assistencia.setAssistencias(assistencia.getAssistencias() + 1);
             }
 

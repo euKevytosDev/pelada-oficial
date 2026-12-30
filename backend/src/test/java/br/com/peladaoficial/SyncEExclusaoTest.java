@@ -163,6 +163,22 @@ class SyncEExclusaoTest extends ApiTestBase {
     // ---------- erro interno ----------
 
     @Test
+    void goleiroPodeDarAssistencia() throws Exception {
+        long id = criarPelada();
+        String snapshot = snapshot(true, 1).replace("\"assistenciaClientId\":\"j2\"", "\"assistenciaClientId\":\"g1\"");
+        assertOk(sincronizar(id, snapshot));
+
+        JsonNode sumula = sumula(id);
+        assertEquals("Gil", sumula.get("premios").get("garcom").get("nome").asText());
+        assertEquals("1 assistência", sumula.get("premios").get("garcom").get("detalhe").asText());
+        boolean assistenciaDoGoleiro = false;
+        for (JsonNode evento : sumula.get("partidas").get(0).get("eventos")) {
+            if ("Gil".equals(evento.path("assistenciaNome").asText())) assistenciaDoGoleiro = true;
+        }
+        assertTrue(assistenciaDoGoleiro);
+    }
+
+    @Test
     void erroComLoginValidoNaoViraFacaLogin() throws Exception {
         // Mesmo caminho de um erro interno: o Spring repassa para /error
         assertEquals(404, chamar("GET", "/api/rota-que-nao-existe", null).statusCode());
