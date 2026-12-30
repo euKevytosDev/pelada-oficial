@@ -23,6 +23,7 @@ android {
             minifyEnabled true
             // shrinkResources fica desligado: o Cordova busca res/xml/config.xml
             // por nome (getIdentifier) toda vez que o app abre.
+            shrinkResources false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
     }
