@@ -522,3 +522,45 @@ test("api: envio travado não repete sozinho e libera a fila para o próximo", a
   c.fetch = async () => ({ status: 200, ok: true, headers: { get: () => "" }, text: async () => '{"ok":true}' });
   assert.equal((await rodar(c, "PeladaAPI.sincronizarCompleta(7, {})")).ok, true);
 });
+
+test("apagar um gol do meio pede confirmação e tira só aquele lance", async () => {
+  const t = app();
+  jogoLocal(t);
+  t.r(`
+    const [a, b] = LocalJogo.listarTimes();
+    const p = LocalJogo.iniciarPartidaLocal(a.id, b.id);
+    renderPartida(p);
+    aplicarLanceLocal(p.id, {
+      tipo: "GOL", timeId: a.id, jogadorId: p.timeA.jogadores[0].id,
+      jogadoresDoTime: p.timeA.jogadores, clientLanceId: "l1",
+    });
+    aplicarLanceLocal(p.id, {
+      tipo: "GOL", timeId: b.id, jogadorId: p.timeB.jogadores[0].id,
+      jogadoresDoTime: p.timeB.jogadores, clientLanceId: "l2",
+    });
+  `);
+  const html = t.el("lista-eventos").innerHTML;
+  assert.match(html, /data-apagar-evento="l1"/);
+  assert.match(html, /data-apagar-evento="l2"/);
+  assert.equal(t.r("estado.partidaAtual.golsTimeA"), 1);
+  assert.equal(t.r("estado.partidaAtual.golsTimeB"), 1);
+
+  t.c.resposta = false;
+  await t.r("apagarEventoDaPartida('l1')");
+  assert.match(t.c.confirmacoes.at(-1), /Apagar o gol de/);
+  assert.equal(t.r("estado.partidaAtual.eventos.length"), 2);
+  assert.equal(t.r("estado.partidaAtual.golsTimeA"), 1);
+
+  t.c.resposta = true;
+  await t.r("apagarEventoDaPartida('l1')");
+  assert.deepEqual([...t.r("estado.partidaAtual.eventos.map((e) => e.clientLanceId)")], ["l2"]);
+  assert.equal(t.r("estado.partidaAtual.golsTimeA"), 0);
+  assert.equal(t.r("estado.partidaAtual.golsTimeB"), 1);
+  assert.equal(t.jogo().partida.golsTimeA, 0);
+  assert.deepEqual(
+    t.jogo().partida.eventos.map((e) => e.clientLanceId),
+    ["l2"]
+  );
+  assert.doesNotMatch(t.el("lista-eventos").innerHTML, /data-apagar-evento="l1"/);
+  assert.match(t.el("lista-eventos").innerHTML, /data-apagar-evento="l2"/);
+});

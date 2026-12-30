@@ -2055,11 +2055,42 @@ html[data-theme="dark"] .btn-apagar {
   font-size: 0.92rem;
 }
 
+#lista-eventos li.evento-linha,
 #lista-eventos li.evento-com-timer {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto auto;
   gap: 8px;
   align-items: center;
+}
+
+#lista-eventos li.evento-com-timer {
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+}
+
+#lista-eventos .btn-apagar-evento {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #ffe8e8;
+  color: var(--vermelho);
+  font: inherit;
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+#lista-eventos .btn-apagar-evento:active {
+  transform: scale(0.94);
+  background: #ffd4d4;
+}
+
+html[data-theme="dark"] #lista-eventos .btn-apagar-evento {
+  background: #3d2020;
+  color: #ff8a8a;
 }
 
 #lista-eventos .evento-nome {
@@ -2089,6 +2120,7 @@ html[data-theme="dark"] .btn-apagar {
 #lista-eventos .evento-com-timer .meta {
   justify-self: end;
   text-align: right;
+  white-space: nowrap;
 }
 
 @keyframes cartao-timer-pisca {
@@ -3803,7 +3835,7 @@ html[data-theme="dark"] .partida-lances {
 }
 
 #tela-partida #lista-eventos {
-  max-height: 16vh;
+  max-height: 24vh;
   overflow-y: auto;
   margin-top: 8px;
 }

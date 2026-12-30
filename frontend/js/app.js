@@ -2769,6 +2769,8 @@ function renderPartida(partida) {
   lista.innerHTML =
     visiveis
       .map((e) => {
+        const chave = escHtml(chaveTimerCartao(e));
+        const apagar = `<button type="button" class="btn-apagar-evento" data-apagar-evento="${chave}" aria-label="Apagar este lance">×</button>`;
         let texto = "";
         if (e.tipo === "GOL") {
           const ass = e.assistenciaNome ? ` · assist. ${e.assistenciaNome}` : "";
@@ -2779,13 +2781,14 @@ function renderPartida(partida) {
           const id = chaveTimerCartao(e);
           const st = estadoTimerCartao(id);
           const timerHtml = st
-            ? `<span class="cartao-timer${st.zero ? " cartao-timer-zero" : ""}" data-cartao-timer="${id}">${formatarCrono(Math.max(0, st.rest / 1000))}</span>`
+            ? `<span class="cartao-timer${st.zero ? " cartao-timer-zero" : ""}" data-cartao-timer="${escHtml(id)}">${formatarCrono(Math.max(0, st.rest / 1000))}</span>`
             : `<span class="cartao-timer-slot"></span>`;
-          return `<li class="evento-com-timer"><span class="evento-nome">${e.jogadorNome || ""}</span>${timerHtml}<span class="meta">${e.tipo.replaceAll("_", " ")}</span></li>`;
+          const rotuloCartao = e.tipo === "CARTAO_AMARELO" ? "AMARELO" : "VERMELHO";
+          return `<li class="evento-com-timer"><span class="evento-nome">${escHtml(e.jogadorNome || "")}</span>${timerHtml}<span class="meta">${rotuloCartao}</span>${apagar}</li>`;
         } else {
           texto = `Vermelho para ${e.jogadorNome}`;
         }
-        return `<li><span>${texto}</span><span class="meta">${e.tipo.replaceAll("_", " ")}</span></li>`;
+        return `<li class="evento-linha"><span>${escHtml(texto)}</span><span class="meta">${escHtml(e.tipo.replaceAll("_", " "))}</span>${apagar}</li>`;
       })
       .join("") +
     (omitidos > 0
@@ -3810,56 +3813,42 @@ async function cancelarPartidaPorId(partidaId) {
   toast("Partida cancelada");
 }
 
-async function desfazerUltimoEvento() {
-  if (!estado.partidaAtual) return;
-  const ok = confirm("Desfazer o último gol/cartão?");
-  if (!ok) return;
+function textoDoEvento(e) {
+  const nome = e?.jogadorNome || "jogador";
+  if (e?.tipo === "GOL") return `o gol de ${nome}`;
+  if (e?.tipo === "GOL_CONTRA") return `o gol contra de ${nome}`;
+  if (e?.tipo === "CARTAO_AMARELO") return `o cartão amarelo de ${nome}`;
+  if (e?.tipo === "CARTAO_VERMELHO") return `o cartão vermelho de ${nome}`;
+  return "este lance";
+}
 
+async function apagarEventoDaPartida(chave) {
+  if (!estado.partidaAtual || !chave) return;
   const base = estado.partidaAtual;
   const eventos = [...(base.eventos || [])];
-  if (!eventos.length) {
-    toast("Nada para desfazer");
+  const indice = eventos.findIndex((e) => chaveTimerCartao(e) === String(chave));
+  if (indice < 0) {
+    toast("Esse lance já não está na partida");
     return;
   }
+  const alvo = eventos[indice];
+  if (!confirm(`Apagar ${textoDoEvento(alvo)}?\n\nO placar e os lances desta rodada serão ajustados.`)) return;
 
-  const ultimo = eventos[eventos.length - 1];
-  eventos.pop();
-  cartaoTimers.delete(chaveTimerCartao(ultimo));
+  eventos.splice(indice, 1);
+  cartaoTimers.delete(chaveTimerCartao(alvo));
 
   let golsA = base.golsTimeA;
   let golsB = base.golsTimeB;
-  if (ultimo.tipo === "GOL") {
-    if (String(ultimo.timeId) === String(base.timeA.id)) golsA = Math.max(0, golsA - 1);
+  if (alvo.tipo === "GOL") {
+    if (String(alvo.timeId) === String(base.timeA.id)) golsA = Math.max(0, golsA - 1);
     else golsB = Math.max(0, golsB - 1);
-  } else if (ultimo.tipo === "GOL_CONTRA") {
-    if (String(ultimo.timeId) === String(base.timeA.id)) golsB = Math.max(0, golsB - 1);
+  } else if (alvo.tipo === "GOL_CONTRA") {
+    if (String(alvo.timeId) === String(base.timeA.id)) golsB = Math.max(0, golsB - 1);
     else golsA = Math.max(0, golsA - 1);
   }
 
   renderPartida({ ...base, eventos, golsTimeA: golsA, golsTimeB: golsB });
-
-  if (ultimo._local) {
-    const pendentes = LocalJogo.listarLancesPendentes();
-    const match = [...pendentes].reverse().find(
-      (l) =>
-        l.partidaId === base.id &&
-        l.payload.tipo === ultimo.tipo &&
-        l.payload.jogadorId === ultimo.jogadorId &&
-        l.payload.timeId === ultimo.timeId
-    );
-    if (match) LocalJogo.removerLancePendente(match.id);
-    atualizarStatusSync();
-    toast("Desfeito");
-    return;
-  }
-
-  try {
-    const atualizada = await PeladaAPI.desfazerUltimoEvento(base.id);
-    renderPartida(atualizada);
-    toast("Último toque desfeito");
-  } catch (_) {
-    toast("Desfeito na tela — se voltar no servidor, ajuste depois");
-  }
+  toast("Lance apagado");
 }
 
 async function cancelarPartidaAtual() {
@@ -5281,9 +5270,11 @@ document.getElementById("btn-finalizar-partida").addEventListener("click", async
   }
 });
 
-document.getElementById("btn-desfazer-evento").addEventListener("click", async () => {
+document.getElementById("lista-eventos").addEventListener("click", async (e) => {
+  const btn = e.target.closest("[data-apagar-evento]");
+  if (!btn) return;
   try {
-    await desfazerUltimoEvento();
+    await apagarEventoDaPartida(btn.dataset.apagarEvento);
   } catch (err) {
     toast(err.message);
   }
