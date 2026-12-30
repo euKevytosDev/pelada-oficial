@@ -727,11 +727,15 @@ const SumulaPublica = (() => {
     let quadro = 0;
     const nomeEl = document.getElementById("sp-nome");
     const reduzirMovimento = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const catsBloqueadas = () => String(nomeEl?.value || "").length > 0;
     const pintarCats = () => {
+      const bloqueadas = catsBloqueadas();
+      catsEl.classList.toggle("bloqueadas", bloqueadas);
+      catsEl.setAttribute("aria-disabled", bloqueadas ? "true" : "false");
       catsEl.innerHTML = categoriasDisponiveis(snap)
         .map(
           (c) =>
-            `<button type="button" class="sp-cat${c.id === categoria ? " ativa" : ""}" data-cat="${c.id}">${escapar(c.titulo)}</button>`
+            `<button type="button" class="sp-cat${c.id === categoria ? " ativa" : ""}" data-cat="${c.id}"${bloqueadas ? " disabled" : ""}>${escapar(c.titulo)}</button>`
         )
         .join("");
     };
@@ -753,13 +757,17 @@ const SumulaPublica = (() => {
     pintarCats();
     pintar(true);
     catsEl.addEventListener("click", (ev) => {
+      if (catsBloqueadas()) return;
       const btn = ev.target.closest("[data-cat]");
-      if (!btn) return;
+      if (!btn || btn.disabled) return;
       categoria = btn.getAttribute("data-cat");
       pintarCats();
       pintar(true);
     });
-    nomeEl?.addEventListener("input", () => pintar(false));
+    nomeEl?.addEventListener("input", () => {
+      pintarCats();
+      pintar(false);
+    });
     document.getElementById("sp-foto")?.addEventListener("change", (ev) => {
       const file = ev.target.files && ev.target.files[0];
       if (!file) return;

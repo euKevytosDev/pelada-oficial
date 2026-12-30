@@ -167,6 +167,7 @@ test("súmula pública: nome livre vira Campeão e cards mudam por destaque", ()
   c.__snap = rodar(c, `SumulaPublica.parseSnapshot(${JSON.stringify(SNAPSHOT)})`);
   const html = rodar(c, "SumulaPublica.htmlLeitura(__snap)");
   assert.match(html, /id="sp-nome"/);
+  assert.match(html, /id="sp-cats"/);
   const livre = rodar(c, "SumulaPublica.layoutDoStory(__snap, 'artilheiro', 'Duda')");
   assert.equal(livre.titulo, "CAMPEÃO");
   assert.equal(livre.nome, "Duda");

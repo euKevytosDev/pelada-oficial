@@ -248,6 +248,14 @@ html, body {
 .sp-cats { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .sp-cat { min-height: 40px; background: #eef4f0; color: var(--verde-campo); }
 .sp-cat.ativa { background: var(--verde-campo); color: #fff; }
+.sp-cats.bloqueadas .sp-cat,
+.sp-cats.bloqueadas .sp-cat.ativa,
+.sp-cat:disabled {
+  background: #16352a;
+  color: rgba(216, 245, 231, 0.42);
+  cursor: not-allowed;
+  box-shadow: none;
+}
 .sp-nome-campo {
   display: grid;
   gap: 6px;
