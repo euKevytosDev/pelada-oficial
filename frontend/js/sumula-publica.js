@@ -7,7 +7,7 @@ const SumulaPublica = (() => {
   const API_PROD = "https://147.15.38.121.sslip.io/api";
   const APP_WEB = "./index.html";
   const APP_PLAY = "https://play.google.com/store/apps/details?id=com.rkds.reidapelada";
-  const MARCA = "Rei da Pelada";
+  const MARCA = "REI DA PELADA";
   const LARGURA = 1080;
   const ALTURA = 1920;
   const CHAVES_PROIBIDAS = new Set([
@@ -310,8 +310,20 @@ const SumulaPublica = (() => {
     ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
   }
 
+  function molduraPublica(snap) {
+    return {
+      campeao: nomePremio(snap?.premios?.campeao) || "—",
+      artilheiro: nomePremio(snap?.premios?.artilheiro || snap?.premios?.bolaDeOuro) || "—",
+      garcom: nomePremio(snap?.premios?.garcom) || "—",
+      goleiro: nomePremio(luva(snap?.premios)) || "—",
+      pelada: String(snap?.pelada?.nome || "Pelada").trim() || "Pelada",
+      marca: MARCA,
+    };
+  }
+
   function desenharStory(ctx, snap, categoria, foto) {
     const cat = categoriasDisponiveis(snap).find((c) => c.id === categoria) || categoriasDisponiveis(snap)[0];
+    const moldura = molduraPublica(snap);
     const fundo = ctx.createLinearGradient(0, 0, 0, ALTURA);
     fundo.addColorStop(0, "#071a14");
     fundo.addColorStop(0.45, "#0b3d2e");
@@ -319,75 +331,65 @@ const SumulaPublica = (() => {
     ctx.fillStyle = fundo;
     ctx.fillRect(0, 0, LARGURA, ALTURA);
 
-    ctx.fillStyle = "rgba(245, 197, 24, 0.95)";
-    ctx.font = "700 36px 'Barlow Condensed', sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("REI DA PELADA", LARGURA / 2, 120);
-
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "700 42px 'DM Sans', sans-serif";
-    ctx.fillText(cortar(ctx, snap.pelada.nome, 860), LARGURA / 2, 180);
-
-    const cx = LARGURA / 2;
-    const cy = 620;
-    const raio = 280;
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(cx, cy, raio, 0, Math.PI * 2);
-    ctx.closePath();
-    ctx.clip();
-    if (foto) desenharCover(ctx, foto, cx - raio, cy - raio, raio * 2, raio * 2);
+    const fotoY = 360;
+    const fotoH = 980;
+    if (foto) desenharCover(ctx, foto, 0, fotoY, LARGURA, fotoH);
     else {
       ctx.fillStyle = "#0f4f3b";
-      ctx.fillRect(cx - raio, cy - raio, raio * 2, raio * 2);
+      ctx.fillRect(72, fotoY + 40, LARGURA - 144, fotoH - 80);
       ctx.fillStyle = "#f5c518";
       ctx.font = "700 160px 'Barlow Condensed', sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(iniciais(cat.nome), cx, cy);
+      ctx.fillText(iniciais(cat.id === "geral" ? moldura.campeao : cat.nome), LARGURA / 2, fotoY + fotoH / 2);
+      ctx.textBaseline = "alphabetic";
     }
-    ctx.restore();
-    ctx.beginPath();
-    ctx.arc(cx, cy, raio + 10, 0, Math.PI * 2);
-    ctx.strokeStyle = "#1faa6c";
-    ctx.lineWidth = 10;
-    ctx.stroke();
 
-    ctx.textBaseline = "alphabetic";
-    ctx.fillStyle = "#f5c518";
-    ctx.font = "700 40px 'Barlow Condensed', sans-serif";
-    ctx.fillText(String(cat.titulo || "").toUpperCase(), LARGURA / 2, 1020);
+    ctx.fillStyle = "rgba(7, 26, 20, 0.82)";
+    ctx.fillRect(0, 0, LARGURA, 340);
+    ctx.fillRect(0, 1360, LARGURA, 560);
 
+    ctx.textAlign = "center";
+    ctx.fillStyle = "rgba(245, 197, 24, 0.95)";
+    ctx.font = "700 32px 'Barlow Condensed', sans-serif";
+    ctx.fillText("TIME CAMPEÃO", LARGURA / 2, 88);
     ctx.fillStyle = "#ffffff";
     ctx.font = "700 78px 'Barlow Condensed', sans-serif";
-    ctx.fillText(cortar(ctx, cat.nome, 900), LARGURA / 2, 1110);
-
-    if (cat.detalhe) {
-      ctx.fillStyle = "rgba(216, 245, 231, 0.92)";
-      ctx.font = "500 36px 'DM Sans', sans-serif";
-      ctx.fillText(cortar(ctx, cat.detalhe, 860), LARGURA / 2, 1170);
+    ctx.fillText(cortar(ctx, moldura.campeao.toUpperCase(), 900), LARGURA / 2, 176);
+    ctx.fillStyle = "rgba(232, 255, 241, 0.92)";
+    ctx.font = "500 32px 'DM Sans', sans-serif";
+    ctx.fillText(cortar(ctx, moldura.pelada, 860), LARGURA / 2, 236);
+    if (cat.id !== "geral") {
+      ctx.fillStyle = "#f5c518";
+      ctx.font = "700 34px 'Barlow Condensed', sans-serif";
+      ctx.fillText(String(cat.titulo || "").toUpperCase(), LARGURA / 2, 292);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "700 36px 'DM Sans', sans-serif";
+      ctx.fillText(cortar(ctx, cat.nome, 860), LARGURA / 2, 332);
     }
 
-    if (cat.id === "geral") {
-      const linhas = [
-        ["Campeão", nomePremio(snap.premios?.campeao)],
-        ["Artilheiro", nomePremio(snap.premios?.artilheiro || snap.premios?.bolaDeOuro)],
-        ["Craque", nomePremio(snap.premios?.craque)],
-        ["Garçom", nomePremio(snap.premios?.garcom)],
-        ["Luva de Ouro", nomePremio(luva(snap.premios))],
-      ];
-      ctx.font = "500 34px 'DM Sans', sans-serif";
-      linhas.forEach((linha, i) => {
-        if (!linha[1]) return;
-        ctx.fillStyle = "rgba(245, 197, 24, 0.9)";
-        ctx.fillText(linha[0], LARGURA / 2, 1240 + i * 70);
-        ctx.fillStyle = "#ffffff";
-        ctx.fillText(cortar(ctx, linha[1], 860), LARGURA / 2, 1276 + i * 70);
-      });
-    }
+    const blocos = [
+      ["ARTILHEIRO", moldura.artilheiro],
+      ["GARÇOM", moldura.garcom],
+      ["MELHOR GOLEIRO", moldura.goleiro],
+    ];
+    const gap = 18;
+    const margem = 48;
+    const w = (LARGURA - margem * 2 - gap * 2) / 3;
+    blocos.forEach((bloco, i) => {
+      const x = margem + i * (w + gap);
+      ctx.fillStyle = "rgba(7, 26, 20, 0.78)";
+      ctx.fillRect(x, 1420, w, 220);
+      ctx.fillStyle = "#f5c518";
+      ctx.font = "700 24px 'Barlow Condensed', sans-serif";
+      ctx.fillText(bloco[0], x + w / 2, 1480);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "700 30px 'DM Sans', sans-serif";
+      ctx.fillText(cortar(ctx, bloco[1], w - 24), x + w / 2, 1548);
+    });
 
-    ctx.fillStyle = "rgba(255,255,255,0.78)";
-    ctx.font = "500 28px 'DM Sans', sans-serif";
+    ctx.fillStyle = "rgba(255,255,255,0.9)";
+    ctx.font = "700 32px 'Barlow Condensed', sans-serif";
     ctx.fillText(MARCA, LARGURA / 2, 1840);
   }
 
@@ -422,7 +424,9 @@ const SumulaPublica = (() => {
     const catsEl = document.getElementById("sp-cats");
     const canvas = document.getElementById("sp-canvas");
     const ctx = canvas.getContext("2d");
-    let categoria = "geral";
+    const hashCat = String(location.hash || "").replace(/^#/, "");
+    let categoria = categoriasDisponiveis(snap).some((c) => c.id === hashCat) ? hashCat : "geral";
+    if (hashCat === "goleiro") categoria = categoriasDisponiveis(snap).some((c) => c.id === "luva") ? "luva" : categoria;
     let foto = null;
     const pintarCats = () => {
       catsEl.innerHTML = categoriasDisponiveis(snap)
@@ -486,6 +490,7 @@ const SumulaPublica = (() => {
     categoriasDisponiveis,
     pdfDisponivel,
     desenharStory,
+    molduraPublica,
     buscar,
     iniciar,
   };

@@ -20,7 +20,7 @@
       if (m) location.replace("sumula.html?token=" + encodeURIComponent(m[1]));
     })();
   </script>
-  <link rel="stylesheet" href="css/estilo.css?v=20261230d" />
+  <link rel="stylesheet" href="css/estilo.css?v=20261230e" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -667,6 +667,17 @@
           <button type="button" class="btn btn-stories" id="btn-stories">Postar Stories</button>
         </div>
 
+        <div class="card-form no-print oculto" id="box-sumula-publica">
+          <h2 class="lista-titulo" style="margin-top:0">Súmula pública</h2>
+          <p class="dica" id="sumula-publica-status">Publique para gerar o link de leitura.</p>
+          <button type="button" class="btn btn-principal btn-block" id="btn-publicar-sumula">Publicar link da súmula</button>
+          <div id="sumula-publica-acoes" class="oculto">
+            <button type="button" class="btn btn-stories btn-block" id="btn-wa-sumula">WhatsApp · súmula geral</button>
+            <div id="wa-destaques" class="wa-destaques"></div>
+            <button type="button" class="btn btn-link-perigo btn-block" id="btn-revogar-sumula">Revogar link</button>
+          </div>
+        </div>
+
         <div class="card-form no-print oculto" id="box-desempatar-penaltis">
           <h2 class="lista-titulo" style="margin-top:0">Empate em pontos</h2>
           <p class="dica">1º e 2º empataram na tabela. A classificação fica igual; o campeão da súmula sai nos pênaltis.</p>
@@ -775,7 +786,7 @@
   </div>
 
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="js/api.js?v=20261229h"></script>
+  <script src="js/api.js?v=20261230a"></script>
   <script src="js/config.js?v=20261028g"></script>
   <script src="js/play-billing.js?v=20260915d"></script>
   <script src="js/plano.js?v=20260915j"></script>
@@ -784,11 +795,12 @@
   <script src="js/pdf-download.js?v=20261028f"></script>
   <script src="js/resumo.js?v=20261117b"></script>
   <script src="js/stories.js?v=20261230e"></script>
+  <script src="js/compartilhar-sumula.js?v=20261230a"></script>
   <script src="js/relatorio-mensal.js?v=20261015a"></script>
   <script src="js/sumula-manual.js?v=20261019a"></script>
   <script src="js/penaltis.js?v=20261006b"></script>
   <script src="js/celebracao.js?v=20261203b"></script>
-  <script src="js/app.js?v=20261229n"></script>
+  <script src="js/app.js?v=20261230a"></script>
 </body>
 
 </html>

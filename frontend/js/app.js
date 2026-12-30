@@ -71,6 +71,7 @@ function mostrarTela(id) {
     "tela-penaltis": "Pênaltis — desempate",
   };
   document.getElementById("subtitulo-tela").textContent = titulos[id] || "";
+  if (id === "tela-fim" && typeof CompartilharSumula !== "undefined") CompartilharSumula.pintar();
 }
 
 function atualizarNavHomePresa() {

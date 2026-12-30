@@ -91,6 +91,13 @@ test("súmula pública: categorias do story e iniciais de fallback", () => {
   assert.equal(rodar(c, "SumulaPublica.iniciais('Gil')"), "GI");
   assert.equal(rodar(c, "SumulaPublica.LARGURA"), 1080);
   assert.equal(rodar(c, "SumulaPublica.ALTURA"), 1920);
+  assert.equal(rodar(c, "SumulaPublica.MARCA"), "REI DA PELADA");
+  const moldura = rodar(c, "SumulaPublica.molduraPublica(__snap)");
+  assert.equal(moldura.campeao, "Azul");
+  assert.equal(moldura.artilheiro, "Ana");
+  assert.equal(moldura.garcom, "Caio");
+  assert.equal(moldura.goleiro, "Gil");
+  assert.equal(moldura.marca, "REI DA PELADA");
   assert.equal(rodar(c, "SumulaPublica.pdfDisponivel(__snap)"), false);
   c.__snap.pdf = { temFotos: true, paginas: 2 };
   assert.equal(rodar(c, "SumulaPublica.pdfDisponivel(__snap)"), true);

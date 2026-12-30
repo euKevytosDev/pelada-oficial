@@ -2313,6 +2313,18 @@ td.num, th.num {
   margin-bottom: 14px;
 }
 
+.wa-destaques {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+#box-sumula-publica .btn-block,
+#sumula-publica-acoes .btn-block {
+  width: 100%;
+  margin-top: 8px;
+}
+
 .btn-stories {
   border: 0;
   border-radius: 16px;

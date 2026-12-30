@@ -618,6 +618,10 @@ const PeladaAPI = {
       }
     }
   },
+  publicarSumulaPublica: (peladaId) =>
+    api(`/peladas/${peladaId}/sumula-publica`, { method: "POST", body: "{}", retry: false }),
+  revogarSumulaPublica: (peladaId) =>
+    api(`/peladas/${peladaId}/sumula-publica/revogar`, { method: "POST", body: "{}", retry: false }),
   iniciarPartida: (peladaId, dados) =>
     api(`/peladas/${peladaId}/partidas`, {
       method: "POST",
