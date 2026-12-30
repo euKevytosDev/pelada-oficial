@@ -23,10 +23,12 @@ test("compartilhar: monta wa.me da súmula geral com o link", () => {
   const c = appShare();
   c.__resumo = RESUMO;
   const texto = rodar(c, "CompartilharSumula.mensagemGeral(__resumo, 'https://exemplo/sumula.html?token=abc')");
-  assert.match(texto, /Súmula da Terça/);
-  assert.match(texto, /Time Campeão: Azul/);
-  assert.match(texto, /Artilheiro: Ana/);
-  assert.match(texto, /Melhor Goleiro: Gil/);
+  assert.match(texto, /🏆 Terça — Rei da Pelada/);
+  assert.match(texto, /👑 Campeão: Azul/);
+  assert.match(texto, /⚽ Artilheiro: Ana/);
+  assert.match(texto, /🎯 Garçom: Bia/);
+  assert.match(texto, /🧤 Melhor Goleiro: Gil/);
+  assert.match(texto, /Veja a súmula e faça seu Story:/);
   assert.match(texto, /https:\/\/exemplo\/sumula.html\?token=abc/);
   const href = rodar(c, `CompartilharSumula.linkWaMe(${JSON.stringify(texto)})`);
   assert.equal(href.startsWith("https://wa.me/?text="), true);
@@ -40,10 +42,28 @@ test("compartilhar: atalho por destaque leva o link com âncora", () => {
     c,
     "CompartilharSumula.mensagemDestaque(__resumo, 'artilheiro', 'https://exemplo/sumula.html?token=abc')"
   );
-  assert.match(texto, /Artilheiro da Terça: Ana/);
+  assert.match(texto, /⚽ Ana levou Artilheiro na Terça!/);
+  assert.match(texto, /Coloque sua foto e poste o Story:/);
   assert.match(texto, /#artilheiro/);
+  const goleiro = rodar(
+    c,
+    "CompartilharSumula.mensagemDestaque(__resumo, 'goleiro', 'https://exemplo/sumula.html?token=abc')"
+  );
+  assert.match(goleiro, /🧤 Gil levou Melhor Goleiro na Terça!/);
+  assert.match(goleiro, /#goleiro/);
   const ids = rodar(c, "CompartilharSumula.destaquesDoResumo(__resumo).map((d) => d.id).join(',')");
   assert.equal(ids, "campeao,artilheiro,garcom,goleiro");
+});
+
+test("compartilhar: resumo curto leva o link e o Play", () => {
+  const c = appShare();
+  c.__resumo = RESUMO;
+  const texto = rodar(c, "CompartilharSumula.mensagemCurta(__resumo, 'https://exemplo/sumula.html?token=abc')");
+  assert.match(texto, /⚽ Terça saiu no Rei da Pelada!/);
+  assert.match(texto, /Confira o placar e monte seu Story:/);
+  assert.match(texto, /https:\/\/exemplo\/sumula.html\?token=abc/);
+  assert.match(texto, /App Android:/);
+  assert.match(texto, /play\.google\.com\/store\/apps\/details\?id=com\.rkds\.reidapelada/);
 });
 
 test("compartilhar: publica e revoga o link da súmula", async () => {
@@ -87,8 +107,8 @@ test("compartilhar: wa.me leva o CTA do app e o fallback web", () => {
     "CompartilharSumula.mensagemGeral(__resumo, 'https://exemplo/sumula.html?token=w2kEMkxt7Vwk2rMQ8dNVuA', 'w2kEMkxt7Vwk2rMQ8dNVuA')"
   );
   assert.match(texto, /https:\/\/exemplo\/sumula.html\?token=w2kEMkxt7Vwk2rMQ8dNVuA/);
-  assert.match(texto, /reidapelada:\/\/sumula\/w2kEMkxt7Vwk2rMQ8dNVuA/);
-  assert.match(texto, /play\.google\.com\/store\/apps\/details\?id=com\.rkds\.reidapelada/);
+  assert.match(texto, /Já tem o app\? reidapelada:\/\/sumula\/w2kEMkxt7Vwk2rMQ8dNVuA/);
+  assert.match(texto, /Não tem\? https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.rkds\.reidapelada/);
   const href = rodar(c, `CompartilharSumula.linkWaMe(${JSON.stringify(texto)})`);
   assert.equal(href.startsWith("https://wa.me/?text="), true);
   assert.equal(decodeURIComponent(href.slice("https://wa.me/?text=".length)), texto);

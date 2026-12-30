@@ -121,14 +121,37 @@ const CompartilharSumula = (() => {
     return true;
   }
 
+  function emojiDestaque(id) {
+    if (id === "campeao") return "👑";
+    if (id === "artilheiro") return "⚽";
+    if (id === "garcom") return "🎯";
+    if (id === "goleiro") return "🧤";
+    return "🏆";
+  }
+
+  function rotuloDestaque(item) {
+    return item?.id === "campeao" ? "Campeão" : item?.titulo || "Destaque";
+  }
+
   function mensagemGeral(resumo, url, token) {
     const nome = String(resumo?.pelada?.nome || "Pelada").trim() || "Pelada";
-    const linhas = [`Súmula da ${nome} no Rei da Pelada`];
-    destaquesDoResumo(resumo).forEach((d) => linhas.push(`${d.titulo}: ${d.nome}`));
-    if (url) linhas.push(`Leitura: ${url}`);
+    const linhas = [`🏆 ${nome} — Rei da Pelada`, ""];
+    destaquesDoResumo(resumo).forEach((d) => {
+      linhas.push(`${emojiDestaque(d.id)} ${rotuloDestaque(d)}: ${d.nome}`);
+    });
+    linhas.push("", "Veja a súmula e faça seu Story:");
+    if (url) linhas.push(url);
     const app = urlApp(token || tokenDoDeepLink(url));
-    if (app) linhas.push(`Abrir no app: ${app}`);
-    linhas.push(`Baixe o Rei da Pelada: ${APP_PLAY}`);
+    if (app) linhas.push("", `Já tem o app? ${app}`);
+    linhas.push(`Não tem? ${APP_PLAY}`);
+    return linhas.join("\n");
+  }
+
+  function mensagemCurta(resumo, url) {
+    const nome = String(resumo?.pelada?.nome || "Pelada").trim() || "Pelada";
+    const linhas = [`⚽ ${nome} saiu no Rei da Pelada!`, "Confira o placar e monte seu Story:"];
+    if (url) linhas.push(url);
+    linhas.push("", `App Android: ${APP_PLAY}`);
     return linhas.join("\n");
   }
 
@@ -137,15 +160,13 @@ const CompartilharSumula = (() => {
     const item = destaquesDoResumo(resumo).find((d) => d.id === destaqueId);
     if (!item) return mensagemGeral(resumo, url, token);
     const atalho = url ? `${url}${url.includes("#") ? "" : `#${item.id}`}` : "";
-    const app = urlApp(token || tokenDoDeepLink(url));
-    return [
-      `${item.titulo} da ${nomePelada}: ${item.nome}`,
-      atalho ? `Leitura: ${atalho}` : "",
-      app ? `Abrir no app: ${app}` : "",
-      `Baixe o Rei da Pelada: ${APP_PLAY}`,
-    ]
-      .filter(Boolean)
-      .join("\n");
+    const linhas = [
+      `${emojiDestaque(item.id)} ${item.nome} levou ${rotuloDestaque(item)} na ${nomePelada}!`,
+      "Coloque sua foto e poste o Story:",
+    ];
+    if (atalho) linhas.push(atalho);
+    linhas.push("", `App no Google Play: ${APP_PLAY}`);
+    return linhas.join("\n");
   }
 
   function linkWaMe(texto) {
@@ -255,6 +276,13 @@ const CompartilharSumula = (() => {
       const url = pub.urlLeitura || urlLeitura(pub.tokenPublico, location);
       abrirWhatsApp(mensagemGeral(estado.resumoAtual, url, pub.tokenPublico));
     });
+    document.getElementById("btn-wa-sumula-curta")?.addEventListener("click", () => {
+      const peladaId = typeof estado !== "undefined" ? estado.peladaId : null;
+      const pub = lerPublicacao(peladaId, localStorage, usuarioId());
+      if (!pub) return;
+      const url = pub.urlLeitura || urlLeitura(pub.tokenPublico, location);
+      abrirWhatsApp(mensagemCurta(estado.resumoAtual, url));
+    });
     document.getElementById("wa-destaques")?.addEventListener("click", (ev) => {
       const btn = ev.target.closest("[data-wa-destaque]");
       if (!btn) return;
@@ -279,6 +307,7 @@ const CompartilharSumula = (() => {
     ligarDeepLink,
     destaquesDoResumo,
     mensagemGeral,
+    mensagemCurta,
     mensagemDestaque,
     linkWaMe,
     APP_PLAY,
