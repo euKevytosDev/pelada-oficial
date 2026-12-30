@@ -2338,14 +2338,15 @@ td.num, th.num {
 }
 
 .tabela-scroll {
-  overflow-x: hidden;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .tabela-bra {
   width: 100%;
   border-collapse: collapse;
   font-size: 0.78rem;
-  min-width: 0;
+  min-width: 520px;
 }
 
 .tabela-bra th {
@@ -2386,64 +2387,14 @@ td.num, th.num {
 }
 
 /*
- * A coluna do app tem no máximo 430px, então a tabela larga (mín. 520px)
- * nunca cabe. Nome do time em cima e os nove números embaixo, sem rolagem.
- * No PDF (.pdf-export) a tabela volta ao formato inteiro.
+ * Na tela a tabela rola para o lado em qualquer largura. Cada número tem espaço garantido:
+ * nome de time grande aumenta a rolagem em vez de espremer as colunas. O PDF não rola.
  */
-.tabela-wrap .tabela-bra,
-.resumo-oficial:not(.pdf-export) .tabela-bra {
-  display: block;
-}
-
-.tabela-wrap .tabela-bra :is(thead, tbody),
-.resumo-oficial:not(.pdf-export) .tabela-bra :is(thead, tbody) {
-  display: block;
-}
-
-.tabela-wrap .tabela-bra tr,
-.resumo-oficial:not(.pdf-export) .tabela-bra tr {
-  display: grid;
-  grid-template-columns: repeat(9, minmax(0, 1fr));
-}
-
-.tabela-wrap .tabela-bra th:is(.pos, .time),
-.resumo-oficial:not(.pdf-export) .tabela-bra th:is(.pos, .time) {
-  display: none;
-}
-
-.tabela-wrap .tabela-bra th,
-.resumo-oficial:not(.pdf-export) .tabela-bra th {
-  padding: 8px 0;
-}
-
-.tabela-wrap .tabela-bra td,
-.resumo-oficial:not(.pdf-export) .tabela-bra td {
-  padding: 2px 0 9px;
-  font-size: 0.82rem;
+.resumo-oficial:not(.pdf-export) .tabela-bra .num,
+.tabela-wrap .tabela-bra .num {
+  min-width: 38px;
+  white-space: nowrap;
   font-variant-numeric: tabular-nums;
-}
-
-.tabela-wrap .tabela-bra td:is(.pos, .time),
-.resumo-oficial:not(.pdf-export) .tabela-bra td:is(.pos, .time) {
-  padding: 9px 0 2px;
-  border-bottom: 0;
-}
-
-.tabela-wrap .tabela-bra td.pos,
-.resumo-oficial:not(.pdf-export) .tabela-bra td.pos {
-  font-weight: 800;
-}
-
-.tabela-wrap .tabela-bra td.time,
-.resumo-oficial:not(.pdf-export) .tabela-bra td.time {
-  grid-column: 2 / -1;
-  min-width: 0;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-.pdf-export .tabela-bra {
-  min-width: 520px;
 }
 
 .cor-dot {
