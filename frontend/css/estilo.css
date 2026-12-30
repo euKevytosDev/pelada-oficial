@@ -3894,12 +3894,10 @@ html[data-theme="dark"] .partida-lances {
   stroke-width: 1.6;
 }
 
-.btn-fim-jogo .acao-canto-disco {
-  fill: #f3fff8;
-}
-
-.btn-fim-jogo .acao-canto-anel {
-  stroke: rgba(31, 170, 108, 0.55);
+.btn-fim-jogo {
+  width: 96px;
+  height: 84px;
+  border-radius: 18px;
 }
 
 .btn-anular-rodada .acao-canto-disco {
@@ -3910,7 +3908,6 @@ html[data-theme="dark"] .partida-lances {
   stroke: rgba(214, 40, 40, 0.42);
 }
 
-.acao-seta,
 .acao-x {
   fill: none;
   stroke-width: 2.7;
@@ -3919,8 +3916,11 @@ html[data-theme="dark"] .partida-lances {
 }
 
 .acao-seta {
-  stroke: #159a5c;
-  transform-origin: 24px 24px;
+  display: block;
+  width: 92px;
+  height: auto;
+  pointer-events: none;
+  filter: drop-shadow(0 8px 12px rgba(15, 122, 76, 0.28));
   animation: acao-seta-avanca 2.4s ease-in-out infinite;
 }
 
@@ -3933,6 +3933,10 @@ html[data-theme="dark"] .partida-lances {
 .btn-fim-jogo:active .acao-seta {
   animation: none;
   transform: translateX(3px);
+}
+
+.btn-fim-jogo:disabled .acao-seta {
+  animation: none;
 }
 
 .btn-anular-rodada:active .acao-x {
