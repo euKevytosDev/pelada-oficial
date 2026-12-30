@@ -3878,55 +3878,34 @@ html[data-theme="dark"] .partida-lances {
   outline-color: var(--vermelho);
 }
 
-.acao-canto-ico {
-  width: 68px;
-  height: 68px;
-  overflow: visible;
-  filter: drop-shadow(0 10px 16px rgba(7, 26, 20, 0.16));
-}
-
-.acao-canto-disco {
-  fill: #fff;
-}
-
-.acao-canto-anel {
-  fill: none;
-  stroke-width: 1.6;
-}
-
 .btn-fim-jogo {
   width: 96px;
   height: 84px;
   border-radius: 18px;
 }
 
-.btn-anular-rodada .acao-canto-disco {
-  fill: #fff7f7;
+.btn-anular-rodada {
+  width: 84px;
+  height: 84px;
+  border-radius: 18px;
 }
 
-.btn-anular-rodada .acao-canto-anel {
-  stroke: rgba(214, 40, 40, 0.42);
-}
-
+.acao-seta,
 .acao-x {
-  fill: none;
-  stroke-width: 2.7;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  display: block;
+  height: auto;
+  pointer-events: none;
 }
 
 .acao-seta {
-  display: block;
   width: 92px;
-  height: auto;
-  pointer-events: none;
   filter: drop-shadow(0 8px 12px rgba(15, 122, 76, 0.28));
   animation: acao-seta-avanca 2.4s ease-in-out infinite;
 }
 
 .acao-x {
-  stroke: #d62828;
-  transform-origin: 24px 24px;
+  width: 78px;
+  filter: drop-shadow(0 8px 12px rgba(176, 28, 28, 0.28));
   animation: acao-x-respira 2.8s ease-in-out infinite;
 }
 
