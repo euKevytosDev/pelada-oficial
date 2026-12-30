@@ -346,76 +346,120 @@ const SumulaPublica = (() => {
     };
   }
 
+  function roundRect(ctx, x, y, w, h, r) {
+    const raio = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + raio, y);
+    ctx.arcTo(x + w, y, x + w, y + h, raio);
+    ctx.arcTo(x + w, y + h, x, y + h, raio);
+    ctx.arcTo(x, y + h, x, y, raio);
+    ctx.arcTo(x, y, x + w, y, raio);
+    ctx.closePath();
+  }
+
+  function molduraVerde(ctx) {
+    ctx.save();
+    ctx.strokeStyle = "#1faa6c";
+    ctx.lineWidth = 8;
+    roundRect(ctx, 28, 28, LARGURA - 56, ALTURA - 56, 36);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(216, 245, 231, 0.38)";
+    ctx.lineWidth = 2;
+    roundRect(ctx, 44, 44, LARGURA - 88, ALTURA - 88, 28);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function faixa(ctx, y, h, de, para) {
+    const g = ctx.createLinearGradient(0, y, 0, y + h);
+    g.addColorStop(0, de);
+    g.addColorStop(1, para);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, y, LARGURA, h);
+  }
+
+  function blocoPremio(ctx, x, y, w, h, titulo, nome) {
+    ctx.save();
+    roundRect(ctx, x, y, w, h, 28);
+    ctx.fillStyle = "rgba(7, 26, 20, 0.78)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(31, 170, 108, 0.55)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#f5c518";
+    ctx.font = "700 26px 'Barlow Condensed', sans-serif";
+    ctx.fillText(String(titulo || "").toUpperCase(), x + w / 2, y + Math.round(h * 0.36));
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "700 34px 'DM Sans', sans-serif";
+    ctx.fillText(cortar(ctx, nome, w - 28), x + w / 2, y + Math.round(h * 0.68));
+    ctx.restore();
+  }
+
+  function fundoSemFoto(ctx, iniciaisTexto) {
+    const g = ctx.createLinearGradient(0, 0, 0, ALTURA);
+    g.addColorStop(0, "#0b3d2e");
+    g.addColorStop(0.42, "#146b4a");
+    g.addColorStop(1, "#071a14");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, LARGURA, ALTURA);
+    ctx.save();
+    ctx.globalAlpha = 0.12;
+    ctx.fillStyle = "#d8f5e7";
+    ctx.beginPath();
+    ctx.arc(LARGURA / 2, 860, 280, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = "#f5c518";
+    ctx.font = "700 160px 'Barlow Condensed', sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(iniciaisTexto, LARGURA / 2, 860);
+    ctx.textBaseline = "alphabetic";
+  }
+
   function desenharStory(ctx, snap, categoria, foto) {
     const cat = categoriasDisponiveis(snap).find((c) => c.id === categoria) || categoriasDisponiveis(snap)[0];
-    const moldura = molduraPublica(snap);
-    const fundo = ctx.createLinearGradient(0, 0, 0, ALTURA);
-    fundo.addColorStop(0, "#071a14");
-    fundo.addColorStop(0.45, "#0b3d2e");
-    fundo.addColorStop(1, "#146b4a");
-    ctx.fillStyle = fundo;
-    ctx.fillRect(0, 0, LARGURA, ALTURA);
+    const dados = molduraPublica(snap);
+    if (foto) desenharCover(ctx, foto, 0, 0, LARGURA, ALTURA);
+    else fundoSemFoto(ctx, iniciais(cat.id === "geral" ? dados.campeao : cat.nome));
 
-    const fotoY = 360;
-    const fotoH = 980;
-    if (foto) desenharCover(ctx, foto, 0, fotoY, LARGURA, fotoH);
-    else {
-      ctx.fillStyle = "#0f4f3b";
-      ctx.fillRect(72, fotoY + 40, LARGURA - 144, fotoH - 80);
-      ctx.fillStyle = "#f5c518";
-      ctx.font = "700 160px 'Barlow Condensed', sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(iniciais(cat.id === "geral" ? moldura.campeao : cat.nome), LARGURA / 2, fotoY + fotoH / 2);
-      ctx.textBaseline = "alphabetic";
-    }
+    faixa(ctx, 0, 520, "rgba(7, 26, 20, 0.78)", "rgba(7, 26, 20, 0)");
+    faixa(ctx, 1180, 740, "rgba(7, 26, 20, 0)", "rgba(7, 26, 20, 0.92)");
+    molduraVerde(ctx);
 
-    ctx.fillStyle = "rgba(7, 26, 20, 0.82)";
-    ctx.fillRect(0, 0, LARGURA, 340);
-    ctx.fillRect(0, 1360, LARGURA, 560);
-
+    const meio = LARGURA / 2;
     ctx.textAlign = "center";
-    ctx.fillStyle = "rgba(245, 197, 24, 0.95)";
-    ctx.font = "700 32px 'Barlow Condensed', sans-serif";
-    ctx.fillText("TIME CAMPEÃO", LARGURA / 2, 88);
+    ctx.fillStyle = "rgba(245, 197, 24, 0.92)";
+    ctx.font = "700 26px 'Barlow Condensed', sans-serif";
+    ctx.fillText(MARCA, meio, 128);
+    ctx.fillStyle = "#f5c518";
+    ctx.font = "700 34px 'Barlow Condensed', sans-serif";
+    ctx.fillText(cat.id === "geral" ? "TIME CAMPEÃO" : String(cat.titulo || "").toUpperCase(), meio, 176);
     ctx.fillStyle = "#ffffff";
-    ctx.font = "700 78px 'Barlow Condensed', sans-serif";
-    ctx.fillText(cortar(ctx, moldura.campeao.toUpperCase(), 900), LARGURA / 2, 176);
+    ctx.font = "700 88px 'Barlow Condensed', sans-serif";
+    ctx.fillText(cortar(ctx, (cat.id === "geral" ? dados.campeao : cat.nome).toUpperCase(), 900), meio, 268);
+    ctx.strokeStyle = "rgba(245, 197, 24, 0.85)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(meio - 86, 290);
+    ctx.lineTo(meio + 86, 290);
+    ctx.stroke();
     ctx.fillStyle = "rgba(232, 255, 241, 0.92)";
-    ctx.font = "500 32px 'DM Sans', sans-serif";
-    ctx.fillText(cortar(ctx, moldura.pelada, 860), LARGURA / 2, 236);
-    if (cat.id !== "geral") {
-      ctx.fillStyle = "#f5c518";
-      ctx.font = "700 34px 'Barlow Condensed', sans-serif";
-      ctx.fillText(String(cat.titulo || "").toUpperCase(), LARGURA / 2, 292);
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "700 36px 'DM Sans', sans-serif";
-      ctx.fillText(cortar(ctx, cat.nome, 860), LARGURA / 2, 332);
-    }
+    ctx.font = "500 30px 'DM Sans', sans-serif";
+    const linha = cat.id === "geral" ? dados.pelada : `${dados.campeao}  ·  ${dados.pelada}`;
+    ctx.fillText(cortar(ctx, linha, 860), meio, 342);
 
-    const blocos = [
-      ["ARTILHEIRO", moldura.artilheiro],
-      ["GARÇOM", moldura.garcom],
-      ["MELHOR GOLEIRO", moldura.goleiro],
-    ];
     const gap = 18;
     const margem = 48;
     const w = (LARGURA - margem * 2 - gap * 2) / 3;
-    blocos.forEach((bloco, i) => {
-      const x = margem + i * (w + gap);
-      ctx.fillStyle = "rgba(7, 26, 20, 0.78)";
-      ctx.fillRect(x, 1420, w, 220);
-      ctx.fillStyle = "#f5c518";
-      ctx.font = "700 24px 'Barlow Condensed', sans-serif";
-      ctx.fillText(bloco[0], x + w / 2, 1480);
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "700 30px 'DM Sans', sans-serif";
-      ctx.fillText(cortar(ctx, bloco[1], w - 24), x + w / 2, 1548);
-    });
+    blocoPremio(ctx, margem, 1488, w, 176, "Artilheiro", dados.artilheiro);
+    blocoPremio(ctx, margem + w + gap, 1488, w, 176, "Garçom", dados.garcom);
+    blocoPremio(ctx, margem + (w + gap) * 2, 1488, w, 176, "Melhor goleiro", dados.goleiro);
 
-    ctx.fillStyle = "rgba(255,255,255,0.9)";
-    ctx.font = "700 32px 'Barlow Condensed', sans-serif";
-    ctx.fillText(MARCA, LARGURA / 2, 1840);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
+    ctx.font = "700 36px 'DM Sans', sans-serif";
+    ctx.fillText(MARCA, meio, 1736);
   }
 
   async function buscar(token, fetchFn = fetch, hostname) {

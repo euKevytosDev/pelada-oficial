@@ -110,6 +110,45 @@ test("súmula pública: PDF aparece só quando o payload traz o arquivo", () => 
   assert.match(html, /Abrir PDF da súmula/);
 });
 
+test("súmula pública: story cobre o 9:16 inteiro com a foto", () => {
+  const c = pagina();
+  c.__snap = rodar(c, `SumulaPublica.parseSnapshot(${JSON.stringify(SNAPSHOT)})`);
+  const chamadas = [];
+  c.__ctx = {
+    fillRect() {},
+    fillText() {},
+    measureText: (t) => ({ width: String(t || "").length * 10 }),
+    createLinearGradient: () => ({ addColorStop() {} }),
+    drawImage(...args) {
+      chamadas.push(args.slice(1));
+    },
+    save() {},
+    restore() {},
+    beginPath() {},
+    moveTo() {},
+    lineTo() {},
+    arcTo() {},
+    arc() {},
+    closePath() {},
+    stroke() {},
+    fill() {},
+    strokeStyle: "",
+    fillStyle: "",
+    lineWidth: 0,
+    font: "",
+    textAlign: "",
+    textBaseline: "",
+    globalAlpha: 1,
+  };
+  c.__foto = { width: 1600, height: 900 };
+  rodar(c, "SumulaPublica.desenharStory(__ctx, __snap, 'geral', __foto)");
+  assert.equal(chamadas.length, 1);
+  assert.equal(chamadas[0][4], 0);
+  assert.equal(chamadas[0][5], 0);
+  assert.equal(chamadas[0][6], 1080);
+  assert.equal(chamadas[0][7], 1920);
+});
+
 test("súmula pública: bloqueio suave aponta o Google Play e mantém leitura e Story", () => {
   const c = pagina();
   c.__snap = rodar(c, `SumulaPublica.parseSnapshot(${JSON.stringify(SNAPSHOT)})`);
