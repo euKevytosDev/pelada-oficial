@@ -7,7 +7,8 @@ const StoriesPelada = (() => {
   const ALTURA = 1920;
   const MARCA = "Rei da Pelada - Sorteio/Stats";
   const TOPO = 128;
-  const BASE_MARCA = 1636;
+  const BASE_MARCA = 1736;
+  const PREMIOS_Y = 1488;
   const QUALIDADE = 1;
   const VERDE = "#1faa6c";
   const VERDE_SUAVE = "rgba(31, 170, 108, 0.55)";
@@ -178,47 +179,6 @@ const StoriesPelada = (() => {
     ctx.restore();
   }
 
-  function bolaFutebol(ctx, x, y, r, alpha) {
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fillStyle = "#f4f7f5";
-    ctx.fill();
-    ctx.strokeStyle = "rgba(7, 26, 20, 0.55)";
-    ctx.lineWidth = Math.max(1.4, r * 0.08);
-    ctx.stroke();
-    ctx.fillStyle = "rgba(7, 26, 20, 0.78)";
-    ctx.beginPath();
-    for (let i = 0; i < 5; i++) {
-      const a = -Math.PI / 2 + (i * 2 * Math.PI) / 5;
-      const px = x + Math.cos(a) * r * 0.34;
-      const py = y + Math.sin(a) * r * 0.34;
-      if (i === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    }
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = "rgba(7, 26, 20, 0.45)";
-    ctx.lineWidth = Math.max(1.2, r * 0.06);
-    for (let i = 0; i < 5; i++) {
-      const a = -Math.PI / 2 + (i * 2 * Math.PI) / 5;
-      ctx.beginPath();
-      ctx.moveTo(x + Math.cos(a) * r * 0.34, y + Math.sin(a) * r * 0.34);
-      ctx.lineTo(x + Math.cos(a) * r * 0.92, y + Math.sin(a) * r * 0.92);
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  function bolasDoRodape(ctx) {
-    bolaFutebol(ctx, 118, 1768, 24, 0.42);
-    bolaFutebol(ctx, 214, 1818, 17, 0.32);
-    bolaFutebol(ctx, 866, 1818, 17, 0.32);
-    bolaFutebol(ctx, 962, 1768, 24, 0.42);
-    bolaFutebol(ctx, 540, 1788, 15, 0.26);
-  }
-
   function roundRect(ctx, x, y, w, h, r) {
     const raio = Math.min(r, w / 2, h / 2);
     ctx.beginPath();
@@ -310,9 +270,8 @@ const StoriesPelada = (() => {
     faixa(ctx, 1180, 740, "rgba(7, 26, 20, 0)", "rgba(7, 26, 20, 0.92)");
     moldura(ctx, 28, 28, LARGURA - 56, ALTURA - 56, 36);
     cabecalhoCampeao(ctx, dados, TOPO);
-    premios(ctx, dados, 1388);
+    premios(ctx, dados, PREMIOS_Y);
     marca(ctx);
-    bolasDoRodape(ctx);
   }
 
   function desenharHorizontal(ctx, img, dados) {
@@ -344,9 +303,8 @@ const StoriesPelada = (() => {
     ctx.stroke();
     ctx.restore();
 
-    premios(ctx, dados, 1388);
+    premios(ctx, dados, PREMIOS_Y);
     marca(ctx);
-    bolasDoRodape(ctx);
   }
 
   function escalaDaFoto(img) {
