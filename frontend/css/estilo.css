@@ -3808,6 +3808,167 @@ html[data-theme="dark"] .partida-lances {
   margin-top: 8px;
 }
 
+/* Cantos da partida: anular à esquerda, fim de jogo à direita */
+.acoes-partida {
+  gap: 16px;
+}
+
+.acoes-partida-cantos {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  padding: 2px 2px 4px;
+}
+
+.acao-canto {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 112px;
+}
+
+.acao-canto-rotulo {
+  font-family: var(--fonte-titulo);
+  font-size: 1.12rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1;
+  text-align: center;
+}
+
+.acao-anular .acao-canto-rotulo {
+  color: var(--vermelho);
+}
+
+.acao-fim .acao-canto-rotulo {
+  color: var(--verde-campo);
+}
+
+.btn-canto {
+  width: 72px;
+  height: 72px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.btn-canto:active {
+  transform: scale(0.94);
+}
+
+.btn-canto:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.btn-canto:focus-visible {
+  outline: 2px solid var(--verde-vivo);
+  outline-offset: 3px;
+}
+
+.btn-anular-rodada:focus-visible {
+  outline-color: var(--vermelho);
+}
+
+.acao-canto-ico {
+  width: 68px;
+  height: 68px;
+  overflow: visible;
+  filter: drop-shadow(0 10px 16px rgba(7, 26, 20, 0.16));
+}
+
+.acao-canto-disco {
+  fill: #fff;
+}
+
+.acao-canto-anel {
+  fill: none;
+  stroke-width: 1.6;
+}
+
+.btn-fim-jogo .acao-canto-disco {
+  fill: #f3fff8;
+}
+
+.btn-fim-jogo .acao-canto-anel {
+  stroke: rgba(31, 170, 108, 0.55);
+}
+
+.btn-anular-rodada .acao-canto-disco {
+  fill: #fff7f7;
+}
+
+.btn-anular-rodada .acao-canto-anel {
+  stroke: rgba(214, 40, 40, 0.42);
+}
+
+.acao-seta,
+.acao-x {
+  fill: none;
+  stroke-width: 2.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.acao-seta {
+  stroke: #159a5c;
+  transform-origin: 24px 24px;
+  animation: acao-seta-avanca 2.4s ease-in-out infinite;
+}
+
+.acao-x {
+  stroke: #d62828;
+  transform-origin: 24px 24px;
+  animation: acao-x-respira 2.8s ease-in-out infinite;
+}
+
+.btn-fim-jogo:active .acao-seta {
+  animation: none;
+  transform: translateX(3px);
+}
+
+.btn-anular-rodada:active .acao-x {
+  animation: none;
+  transform: scale(0.92);
+}
+
+@keyframes acao-seta-avanca {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(3px);
+  }
+}
+
+@keyframes acao-x-respira {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.05);
+    opacity: 0.82;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .acao-seta,
+  .acao-x {
+    animation: none;
+  }
+}
+
 /* ---------- Pênaltis (desempate) ---------- */
 #box-desempatar-penaltis {
   margin: 0 0 14px;

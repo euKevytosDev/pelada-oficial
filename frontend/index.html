@@ -18,7 +18,7 @@
       } catch (_) { }
     })();
   </script>
-  <link rel="stylesheet" href="css/estilo.css?v=20261229i" />
+  <link rel="stylesheet" href="css/estilo.css?v=20261229j" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -619,11 +619,37 @@
 
         <ul class="lista eventos" id="lista-eventos"></ul>
 
-        <div class="acoes-fixas">
-          <button type="button" class="btn btn-principal" id="btn-finalizar-partida">Finalizar partida</button>
+        <div class="acoes-fixas acoes-partida">
           <button type="button" class="btn btn-secundario" id="btn-desfazer-evento">Desfazer último toque</button>
-          <button type="button" class="btn btn-link-perigo" id="btn-cancelar-partida-atual">Cancelar esta
-            partida</button>
+          <div class="acoes-partida-cantos">
+            <div class="acao-canto acao-anular">
+              <span class="acao-canto-rotulo" id="rotulo-anular-rodada">Anular Rodada 1</span>
+              <button type="button" class="btn-canto btn-anular-rodada" id="btn-cancelar-partida-atual"
+                aria-label="Anular rodada 1">
+                <svg class="acao-canto-ico" viewBox="0 0 48 48" aria-hidden="true">
+                  <circle class="acao-canto-disco" cx="24" cy="24" r="22" />
+                  <circle class="acao-canto-anel" cx="24" cy="24" r="21" />
+                  <g class="acao-x">
+                    <path d="M16.8 16.8 31.2 31.2" />
+                    <path d="M31.2 16.8 16.8 31.2" />
+                  </g>
+                </svg>
+              </button>
+            </div>
+            <div class="acao-canto acao-fim">
+              <span class="acao-canto-rotulo">Fim de Jogo</span>
+              <button type="button" class="btn-canto btn-fim-jogo" id="btn-finalizar-partida" aria-label="Fim de jogo">
+                <svg class="acao-canto-ico" viewBox="0 0 48 48" aria-hidden="true">
+                  <circle class="acao-canto-disco" cx="24" cy="24" r="22" />
+                  <circle class="acao-canto-anel" cx="24" cy="24" r="21" />
+                  <g class="acao-seta">
+                    <path d="M14.5 24h16.5" />
+                    <path d="M25.2 17.2 32.8 24l-7.6 6.8" />
+                  </g>
+                </svg>
+              </button>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -752,7 +778,7 @@
   <script src="js/sumula-manual.js?v=20261019a"></script>
   <script src="js/penaltis.js?v=20261006b"></script>
   <script src="js/celebracao.js?v=20261203b"></script>
-  <script src="js/app.js?v=20261229i"></script>
+  <script src="js/app.js?v=20261229j"></script>
 </body>
 
 </html>

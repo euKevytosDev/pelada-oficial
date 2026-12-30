@@ -2745,6 +2745,13 @@ function renderPartida(partida) {
   document.getElementById("lado-a").style.color = partida.timeA.cor || "";
   document.getElementById("lado-b").style.color = partida.timeB.cor || "";
   document.getElementById("texto-rodada").textContent = `Rodada ${partida.numeroRodada || ""}`.trim();
+  const nRodada = partida.numeroRodada || "";
+  const rotuloAnular = document.getElementById("rotulo-anular-rodada");
+  if (rotuloAnular) rotuloAnular.textContent = nRodada ? `Anular Rodada ${nRodada}` : "Anular Rodada";
+  document.getElementById("btn-cancelar-partida-atual")?.setAttribute(
+    "aria-label",
+    nRodada ? `Anular rodada ${nRodada}` : "Anular rodada"
+  );
   sincronizarCronoComPartida(partida);
 
   const lista = document.getElementById("lista-eventos");
