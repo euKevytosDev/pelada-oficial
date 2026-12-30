@@ -41,6 +41,14 @@ test("stories: foto larga vira layout horizontal", () => {
   assert.equal(rodar(c, "StoriesPelada.fotoEhHorizontal(1000, 1000)"), false);
 });
 
+test("stories: foto grande sobe a resolução da arte sem passar de 2x", () => {
+  const c = stories();
+  assert.equal(rodar(c, "StoriesPelada.QUALIDADE"), 1);
+  assert.equal(rodar(c, "StoriesPelada.escalaDaFoto({ width: 900, height: 1600 })"), 1);
+  assert.equal(rodar(c, "StoriesPelada.escalaDaFoto({ width: 2160, height: 3840 })"), 2);
+  assert.equal(rodar(c, "StoriesPelada.escalaDaFoto({ width: 4000, height: 6000 })"), 2);
+});
+
 test("stories: prêmio vazio aparece como travessão", () => {
   const c = stories();
   const d = rodar(c, "StoriesPelada.dadosDoResumo({ pelada: { nome: '' }, premios: {} })");

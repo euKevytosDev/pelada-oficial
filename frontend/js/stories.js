@@ -6,10 +6,14 @@ const StoriesPelada = (() => {
   const LARGURA = 1080;
   const ALTURA = 1920;
   const MARCA = "Rei da Pelada - Sorteio/Stats";
-  const TOPO = 248;
-  const BASE_MARCA = 1618;
+  const TOPO = 128;
+  const BASE_MARCA = 1636;
+  const QUALIDADE = 1;
+  const VERDE = "#1faa6c";
+  const VERDE_SUAVE = "rgba(31, 170, 108, 0.55)";
 
   let arteAtual = null;
+  let previewUrl = null;
 
   function nomePremio(premio) {
     const nome = String(premio?.nome || "").trim();
@@ -163,15 +167,56 @@ const StoriesPelada = (() => {
 
   function moldura(ctx, x, y, w, h, raio) {
     ctx.save();
-    ctx.strokeStyle = "rgba(245, 197, 24, 0.95)";
-    ctx.lineWidth = 7;
+    ctx.strokeStyle = VERDE;
+    ctx.lineWidth = 8;
     roundRect(ctx, x, y, w, h, raio);
     ctx.stroke();
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.32)";
+    ctx.strokeStyle = "rgba(216, 245, 231, 0.38)";
     ctx.lineWidth = 2;
     roundRect(ctx, x + 16, y + 16, w - 32, h - 32, Math.max(8, raio - 8));
     ctx.stroke();
     ctx.restore();
+  }
+
+  function bolaFutebol(ctx, x, y, r, alpha) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = "#f4f7f5";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(7, 26, 20, 0.55)";
+    ctx.lineWidth = Math.max(1.4, r * 0.08);
+    ctx.stroke();
+    ctx.fillStyle = "rgba(7, 26, 20, 0.78)";
+    ctx.beginPath();
+    for (let i = 0; i < 5; i++) {
+      const a = -Math.PI / 2 + (i * 2 * Math.PI) / 5;
+      const px = x + Math.cos(a) * r * 0.34;
+      const py = y + Math.sin(a) * r * 0.34;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "rgba(7, 26, 20, 0.45)";
+    ctx.lineWidth = Math.max(1.2, r * 0.06);
+    for (let i = 0; i < 5; i++) {
+      const a = -Math.PI / 2 + (i * 2 * Math.PI) / 5;
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(a) * r * 0.34, y + Math.sin(a) * r * 0.34);
+      ctx.lineTo(x + Math.cos(a) * r * 0.92, y + Math.sin(a) * r * 0.92);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function bolasDoRodape(ctx) {
+    bolaFutebol(ctx, 118, 1768, 24, 0.42);
+    bolaFutebol(ctx, 214, 1818, 17, 0.32);
+    bolaFutebol(ctx, 866, 1818, 17, 0.32);
+    bolaFutebol(ctx, 962, 1768, 24, 0.42);
+    bolaFutebol(ctx, 540, 1788, 15, 0.26);
   }
 
   function roundRect(ctx, x, y, w, h, r) {
@@ -195,8 +240,8 @@ const StoriesPelada = (() => {
 
   function marca(ctx) {
     ctx.save();
-    ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
-    ctx.font = "700 28px 'DM Sans', sans-serif";
+    ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
+    ctx.font = "700 36px 'DM Sans', sans-serif";
     ctx.textAlign = "center";
     ctx.fillText(MARCA, LARGURA / 2, BASE_MARCA);
     ctx.restore();
@@ -207,7 +252,7 @@ const StoriesPelada = (() => {
     roundRect(ctx, x, y, w, 176, 28);
     ctx.fillStyle = "rgba(7, 26, 20, 0.78)";
     ctx.fill();
-    ctx.strokeStyle = "rgba(245, 197, 24, 0.5)";
+    ctx.strokeStyle = VERDE_SUAVE;
     ctx.lineWidth = 2;
     ctx.stroke();
     ctx.fillStyle = "#f5c518";
@@ -261,12 +306,13 @@ const StoriesPelada = (() => {
 
   function desenharVertical(ctx, img, dados) {
     desenharCover(ctx, img, 0, 0, LARGURA, ALTURA);
-    faixa(ctx, 0, 620, "rgba(7, 26, 20, 0.86)", "rgba(7, 26, 20, 0)");
+    faixa(ctx, 0, 500, "rgba(7, 26, 20, 0.78)", "rgba(7, 26, 20, 0)");
     faixa(ctx, 1180, 740, "rgba(7, 26, 20, 0)", "rgba(7, 26, 20, 0.92)");
     moldura(ctx, 28, 28, LARGURA - 56, ALTURA - 56, 36);
     cabecalhoCampeao(ctx, dados, TOPO);
     premios(ctx, dados, 1388);
     marca(ctx);
+    bolasDoRodape(ctx);
   }
 
   function desenharHorizontal(ctx, img, dados) {
@@ -292,7 +338,7 @@ const StoriesPelada = (() => {
     desenharCover(ctx, img, fotoX, fotoY, fotoW, fotoH);
     ctx.restore();
     ctx.save();
-    ctx.strokeStyle = "rgba(245, 197, 24, 0.92)";
+    ctx.strokeStyle = VERDE;
     ctx.lineWidth = 5;
     roundRect(ctx, fotoX, fotoY, fotoW, fotoH, 28);
     ctx.stroke();
@@ -300,16 +346,24 @@ const StoriesPelada = (() => {
 
     premios(ctx, dados, 1388);
     marca(ctx);
+    bolasDoRodape(ctx);
+  }
+
+  function escalaDaFoto(img) {
+    const nativa = Math.max(img.width / LARGURA, img.height / ALTURA, 1);
+    return Math.min(2, nativa);
   }
 
   async function montarArte(img, resumo) {
     if (document.fonts?.ready) await document.fonts.ready;
+    const escala = escalaDaFoto(img);
     const canvas = document.createElement("canvas");
-    canvas.width = LARGURA;
-    canvas.height = ALTURA;
+    canvas.width = Math.round(LARGURA * escala);
+    canvas.height = Math.round(ALTURA * escala);
     const ctx = canvas.getContext("2d");
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
+    ctx.scale(escala, escala);
     const dados = dadosDoResumo(resumo);
     if (fotoEhHorizontal(img.width, img.height)) desenharHorizontal(ctx, img, dados);
     else desenharVertical(ctx, img, dados);
@@ -321,7 +375,7 @@ const StoriesPelada = (() => {
       canvas.toBlob(
         (blob) => (blob ? resolve(blob) : reject(new Error("Não foi possível gerar o stories"))),
         "image/jpeg",
-        0.92
+        QUALIDADE
       );
     });
   }
@@ -384,11 +438,11 @@ const StoriesPelada = (() => {
     return "download";
   }
 
-  function abrirPreview(dataUrl) {
+  function abrirPreview(url) {
     const modal = document.getElementById("modal-stories");
     const img = document.getElementById("stories-preview");
     if (!modal || !img) return;
-    img.src = dataUrl;
+    img.src = url;
     modal.classList.remove("oculto");
   }
 
@@ -405,8 +459,10 @@ const StoriesPelada = (() => {
     const img = await carregarArquivo(file);
     const canvas = await montarArte(img, resumo);
     const blob = await canvasParaBlob(canvas);
-    arteAtual = { blob, nome: nomeArquivo(resumo), dataUrl: canvas.toDataURL("image/jpeg", 0.92) };
-    abrirPreview(arteAtual.dataUrl);
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = URL.createObjectURL(blob);
+    arteAtual = { blob, nome: nomeArquivo(resumo), dataUrl: previewUrl };
+    abrirPreview(previewUrl);
     return arteAtual;
   }
 
@@ -463,7 +519,9 @@ const StoriesPelada = (() => {
     gerarComArquivo,
     iniciar,
     ligar,
+    escalaDaFoto,
     MARCA,
+    QUALIDADE,
   };
 })();
 
