@@ -156,6 +156,22 @@ html, body {
 .sp-cats { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .sp-cat { min-height: 40px; background: #eef4f0; color: var(--verde-campo); }
 .sp-cat.ativa { background: var(--verde-campo); color: #fff; }
+.sp-nome-campo {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 12px;
+  color: var(--verde-campo);
+  font: 700 14px/1.2 var(--fonte-corpo);
+}
+.sp-nome-campo input {
+  min-height: 48px;
+  padding: 12px 14px;
+  border: 1px solid rgba(11, 61, 46, 0.16);
+  border-radius: 14px;
+  font: 500 16px/1.2 var(--fonte-corpo);
+  color: var(--texto);
+  background: #fff;
+}
 .sp-foto-btn { width: 100%; margin-bottom: 12px; }
 .sp-canvas {
   display: block;

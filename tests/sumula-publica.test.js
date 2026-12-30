@@ -27,6 +27,19 @@ const SNAPSHOT = {
   observacoes: [{ id: 3, jogadorId: 8, jogadorNome: "Ana", texto: "avisar dono@teste.app ou 11 99999-0000" }],
   email: "dono@teste.app",
   pdf: { temFotos: false, paginas: null },
+  times: [
+    {
+      nome: "Azul",
+      goleiro: { nome: "Gil", golsSofridos: 2 },
+      jogadores: [
+        { nome: "Ana", gols: 4, assistencias: 1, amarelos: 0, vermelhos: 0 },
+        { nome: "Caio", gols: 1, assistencias: 3, amarelos: 0, vermelhos: 0 },
+        { nome: "Bia", gols: 2, assistencias: 2, amarelos: 0, vermelhos: 0 },
+        { nome: "Duda", gols: 0, assistencias: 0, amarelos: 1, vermelhos: 0 },
+      ],
+    },
+  ],
+  golsSofridos: [{ nome: "Gil", golsSofridos: 2, quantidade: 2 }],
 };
 
 test("súmula pública: lê o token do hash e da query", () => {
@@ -147,6 +160,68 @@ test("súmula pública: story cobre o 9:16 inteiro com a foto", () => {
   assert.equal(chamadas[0][5], 0);
   assert.equal(chamadas[0][6], 1080);
   assert.equal(chamadas[0][7], 1920);
+});
+
+test("súmula pública: nome livre vira Campeão e cards mudam por destaque", () => {
+  const c = pagina();
+  c.__snap = rodar(c, `SumulaPublica.parseSnapshot(${JSON.stringify(SNAPSHOT)})`);
+  const html = rodar(c, "SumulaPublica.htmlLeitura(__snap)");
+  assert.match(html, /id="sp-nome"/);
+  const livre = rodar(c, "SumulaPublica.layoutDoStory(__snap, 'artilheiro', 'Duda')");
+  assert.equal(livre.titulo, "CAMPEÃO");
+  assert.equal(livre.nome, "Duda");
+  assert.equal(livre.modo, "jogador");
+  c.__livre = livre;
+  assert.equal(rodar(c, "SumulaPublica.cardsDoRodape(__livre).map((c) => c.titulo + ':' + c.valor).join('|')"), "Pontos:-1|Gols:0|Assistências:0");
+  assert.equal(rodar(c, "SumulaPublica.layoutDoStory(__snap, 'campeao', '').modo"), "time");
+  assert.equal(rodar(c, "SumulaPublica.layoutDoStory(__snap, 'geral', '').modo"), "time");
+  c.__art = rodar(c, "SumulaPublica.layoutDoStory(__snap, 'artilheiro', '')");
+  assert.equal(c.__art.modo, "jogador");
+  assert.equal(rodar(c, "SumulaPublica.cardsDoRodape(__art).map((c) => c.titulo + ':' + c.valor).join('|')"), "Pontos:9|Gols:4|Assistências:1");
+  c.__gk = rodar(c, "SumulaPublica.layoutDoStory(__snap, 'luva', '')");
+  assert.equal(c.__gk.modo, "goleiro");
+  assert.equal(rodar(c, "SumulaPublica.cardsDoRodape(__gk).map((c) => c.titulo + ':' + c.valor).join('|')"), "Menos Gols Sofridos:2");
+  c.__gar = rodar(c, "SumulaPublica.layoutDoStory(__snap, 'garcom', '')");
+  assert.equal(c.__gar.modo, "jogador");
+  assert.equal(rodar(c, "SumulaPublica.cardsDoRodape(__gar).map((c) => c.titulo + ':' + c.valor).join('|')"), "Pontos:5|Gols:1|Assistências:3");
+  const textos = [];
+  c.__ctxTexto = {
+    calls: [],
+    fillText(texto) { textos.push(String(texto)); },
+    measureText(texto) { return { width: String(texto).length * 8 }; },
+    createLinearGradient() { return { addColorStop() {} }; },
+    beginPath() {},
+    moveTo() {},
+    lineTo() {},
+    arcTo() {},
+    closePath() {},
+    fill() {},
+    stroke() {},
+    save() {},
+    restore() {},
+    strokeRect() {},
+    fillRect() {},
+    drawImage() {},
+    arc() {},
+    lineWidth: 0,
+    font: "",
+    textAlign: "",
+    textBaseline: "",
+    globalAlpha: 1,
+  };
+  rodar(c, "SumulaPublica.desenharStory(__ctxTexto, __snap, 'geral', null, '')");
+  assert.ok(textos.includes("REI DA PELADA"));
+  assert.ok(textos.includes("baixe o app na Play store"));
+  const semTimes = {
+    ...SNAPSHOT,
+    times: [],
+    golsSofridos: [],
+  };
+  c.__semTimes = rodar(c, `SumulaPublica.parseSnapshot(${JSON.stringify(semTimes)})`);
+  c.__artSem = rodar(c, "SumulaPublica.layoutDoStory(__semTimes, 'artilheiro', '')");
+  assert.equal(rodar(c, "SumulaPublica.cardsDoRodape(__artSem).map((c) => c.titulo + ':' + c.valor).join('|')"), "Pontos:0|Gols:4|Assistências:0");
+  c.__gkSem = rodar(c, "SumulaPublica.layoutDoStory(__semTimes, 'luva', '')");
+  assert.equal(rodar(c, "SumulaPublica.cardsDoRodape(__gkSem).map((c) => c.titulo + ':' + c.valor).join('|')"), "Menos Gols Sofridos:2");
 });
 
 test("súmula pública: bloqueio suave aponta o Google Play e mantém leitura e Story", () => {

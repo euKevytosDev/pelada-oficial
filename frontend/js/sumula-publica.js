@@ -103,8 +103,10 @@ const SumulaPublica = (() => {
       },
       organizador: String(limpo.organizador || pelada.organizador || "").trim(),
       classificacao: Array.isArray(limpo.classificacao) ? limpo.classificacao : [],
+      times: Array.isArray(limpo.times) ? limpo.times : [],
       partidas: Array.isArray(limpo.partidas) ? limpo.partidas : [],
       artilharia: Array.isArray(limpo.artilharia) ? limpo.artilharia : [],
+      golsSofridos: Array.isArray(limpo.golsSofridos) ? limpo.golsSofridos : [],
       premios: limpo.premios && typeof limpo.premios === "object" ? limpo.premios : {},
       observacoes: Array.isArray(limpo.observacoes) ? limpo.observacoes : [],
       penaltis: limpo.penaltis || null,
@@ -295,8 +297,11 @@ const SumulaPublica = (() => {
       </section>
       <section class="sp-bloco" id="sp-estudio">
         <h3>Story 9:16</h3>
-        <p class="sp-ajuda">Escolha o destaque, coloque sua foto ou use as iniciais, e salve o PNG.</p>
+        <p class="sp-ajuda">Escolha o destaque, coloque sua foto ou use as iniciais, e salve o PNG. Se você não for o artilheiro nem o garçom, escreva seu nome para o Story sair como Campeão.</p>
         <div class="sp-cats" id="sp-cats"></div>
+        <label class="sp-nome-campo">Seu nome
+          <input type="text" id="sp-nome" maxlength="40" placeholder="Ex.: zagueiro, coloque seu nome" autocomplete="name" />
+        </label>
         <label class="sp-foto-btn">Escolher foto<input type="file" id="sp-foto" accept="image/*" hidden /></label>
         <canvas id="sp-canvas" class="sp-canvas" width="${LARGURA}" height="${ALTURA}" aria-label="Prévia do Story"></canvas>
         <button type="button" class="sp-cta" id="sp-exportar">Salvar PNG 9:16</button>
@@ -418,11 +423,146 @@ const SumulaPublica = (() => {
     ctx.textBaseline = "alphabetic";
   }
 
-  function desenharStory(ctx, snap, categoria, foto) {
+  function mesmoNome(a, b) {
+    return String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
+  }
+
+  function numero(valor) {
+    const n = Number(valor);
+    return Number.isFinite(n) ? n : 0;
+  }
+
+  function statsDoJogador(snap, nome) {
+    const alvo = String(nome || "").trim();
+    if (!alvo) return null;
+    for (const time of snap?.times || []) {
+      const gk = time?.goleiro;
+      if (gk && mesmoNome(gk.nome, alvo)) {
+        return {
+          nome: String(gk.nome || alvo).trim(),
+          goleiro: true,
+          golsSofridos: numero(gk.golsSofridos),
+          gols: 0,
+          assistencias: 0,
+          pontos: 0,
+        };
+      }
+      for (const j of time?.jogadores || []) {
+        if (!mesmoNome(j.nome, alvo)) continue;
+        const gols = numero(j.gols);
+        const assistencias = numero(j.assistencias);
+        const amarelos = numero(j.amarelos);
+        const vermelhos = numero(j.vermelhos);
+        return {
+          nome: String(j.nome || alvo).trim(),
+          goleiro: false,
+          gols,
+          assistencias,
+          amarelos,
+          vermelhos,
+          pontos: gols * 2 + assistencias - amarelos - vermelhos * 2,
+        };
+      }
+    }
+    const sofridos = (snap?.golsSofridos || []).find((g) => mesmoNome(g.nome, alvo));
+    if (sofridos) {
+      return {
+        nome: alvo,
+        goleiro: true,
+        golsSofridos: numero(sofridos.golsSofridos ?? sofridos.quantidade),
+        gols: 0,
+        assistencias: 0,
+        pontos: 0,
+      };
+    }
+    return { nome: alvo, goleiro: false, gols: 0, assistencias: 0, pontos: 0, amarelos: 0, vermelhos: 0 };
+  }
+
+  function completarStatsComPremio(stats, premio, goleiro) {
+    const detalhe = detalhePremio(premio);
+    const n = (re) => {
+      const m = detalhe.match(re);
+      return m ? Number(m[1]) : null;
+    };
+    if (goleiro) {
+      const sofridos = n(/(\d+)\s*sofr/i);
+      if (sofridos != null && !stats.golsSofridos) stats.golsSofridos = sofridos;
+      return stats;
+    }
+    const pts = n(/(\d+)\s*pts?/i);
+    const gols = n(/(\d+)\s*gol/i);
+    const ass = n(/(\d+)\s*assist/i);
+    if (pts != null && !stats.pontos) stats.pontos = pts;
+    if (gols != null && !stats.gols) stats.gols = gols;
+    if (ass != null && !stats.assistencias) stats.assistencias = ass;
+    return stats;
+  }
+
+  function nomeLivre(valor) {
+    return String(valor || "").trim();
+  }
+
+  function layoutDoStory(snap, categoria, nomeDigitado) {
+    const livre = nomeLivre(nomeDigitado);
     const cat = categoriasDisponiveis(snap).find((c) => c.id === categoria) || categoriasDisponiveis(snap)[0];
     const dados = molduraPublica(snap);
+    if (livre) {
+      const stats = statsDoJogador(snap, livre);
+      const goleiro = !!stats?.goleiro;
+      return {
+        titulo: "CAMPEÃO",
+        nome: livre,
+        linha: dados.pelada,
+        iniciais: iniciais(livre),
+        modo: goleiro ? "goleiro" : "jogador",
+        stats,
+      };
+    }
+    if (cat.id === "geral" || cat.id === "campeao") {
+      return {
+        titulo: "TIME CAMPEÃO",
+        nome: dados.campeao,
+        linha: dados.pelada,
+        iniciais: iniciais(dados.campeao),
+        modo: "time",
+        stats: null,
+      };
+    }
+    const stats = completarStatsComPremio(
+      statsDoJogador(snap, cat.nome),
+      premioDaCategoria(snap, cat.id),
+      cat.id === "luva"
+    );
+    if (cat.id === "luva") stats.goleiro = true;
+    return {
+      titulo: cat.id === "luva" ? "LUVA DE OURO" : String(cat.titulo || "").toUpperCase(),
+      nome: cat.nome,
+      linha: dados.pelada,
+      iniciais: iniciais(cat.nome),
+      modo: cat.id === "luva" ? "goleiro" : "jogador",
+      stats,
+    };
+  }
+
+  function cardsDoRodape(layout) {
+    if (layout.modo === "time") return [];
+    if (layout.modo === "goleiro") {
+      const qtd = numero(layout.stats?.golsSofridos);
+      return [{ titulo: "Menos Gols Sofridos", valor: String(qtd) }];
+    }
+    const s = layout.stats || {};
+    return [
+      { titulo: "Pontos", valor: String(numero(s.pontos)) },
+      { titulo: "Gols", valor: String(numero(s.gols)) },
+      { titulo: "Assistências", valor: String(numero(s.assistencias)) },
+    ];
+  }
+
+  function desenharStory(ctx, snap, categoria, foto, nomeDigitado) {
+    const dados = molduraPublica(snap);
+    const layout = layoutDoStory(snap, categoria, nomeDigitado);
     if (foto) desenharCover(ctx, foto, 0, 0, LARGURA, ALTURA);
-    else fundoSemFoto(ctx, iniciais(cat.id === "geral" ? dados.campeao : cat.nome));
+    else fundoSemFoto(ctx, layout.iniciais);
 
     faixa(ctx, 0, 520, "rgba(7, 26, 20, 0.78)", "rgba(7, 26, 20, 0)");
     faixa(ctx, 1180, 740, "rgba(7, 26, 20, 0)", "rgba(7, 26, 20, 0.92)");
@@ -435,10 +575,10 @@ const SumulaPublica = (() => {
     ctx.fillText(MARCA, meio, 128);
     ctx.fillStyle = "#f5c518";
     ctx.font = "700 34px 'Barlow Condensed', sans-serif";
-    ctx.fillText(cat.id === "geral" ? "TIME CAMPEÃO" : String(cat.titulo || "").toUpperCase(), meio, 176);
+    ctx.fillText(layout.titulo, meio, 176);
     ctx.fillStyle = "#ffffff";
     ctx.font = "700 88px 'Barlow Condensed', sans-serif";
-    ctx.fillText(cortar(ctx, (cat.id === "geral" ? dados.campeao : cat.nome).toUpperCase(), 900), meio, 268);
+    ctx.fillText(cortar(ctx, String(layout.nome || "").toUpperCase(), 900), meio, 268);
     ctx.strokeStyle = "rgba(245, 197, 24, 0.85)";
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -447,19 +587,32 @@ const SumulaPublica = (() => {
     ctx.stroke();
     ctx.fillStyle = "rgba(232, 255, 241, 0.92)";
     ctx.font = "500 30px 'DM Sans', sans-serif";
-    const linha = cat.id === "geral" ? dados.pelada : `${dados.campeao}  ·  ${dados.pelada}`;
-    ctx.fillText(cortar(ctx, linha, 860), meio, 342);
+    ctx.fillText(cortar(ctx, layout.linha, 860), meio, 342);
 
-    const gap = 18;
-    const margem = 48;
-    const w = (LARGURA - margem * 2 - gap * 2) / 3;
-    blocoPremio(ctx, margem, 1488, w, 176, "Artilheiro", dados.artilheiro);
-    blocoPremio(ctx, margem + w + gap, 1488, w, 176, "Garçom", dados.garcom);
-    blocoPremio(ctx, margem + (w + gap) * 2, 1488, w, 176, "Melhor goleiro", dados.goleiro);
+    if (layout.modo === "time") {
+      const gap = 18;
+      const margem = 48;
+      const w = (LARGURA - margem * 2 - gap * 2) / 3;
+      blocoPremio(ctx, margem, 1488, w, 176, "Artilheiro", dados.artilheiro);
+      blocoPremio(ctx, margem + w + gap, 1488, w, 176, "Garçom", dados.garcom);
+      blocoPremio(ctx, margem + (w + gap) * 2, 1488, w, 176, "Melhor goleiro", dados.goleiro);
+    } else {
+      const cards = cardsDoRodape(layout);
+      const gap = 18;
+      const margem = 48;
+      const w = cards.length === 1 ? 520 : (LARGURA - margem * 2 - gap * (cards.length - 1)) / cards.length;
+      const x0 = cards.length === 1 ? (LARGURA - w) / 2 : margem;
+      cards.forEach((card, i) => {
+        blocoPremio(ctx, x0 + i * (w + gap), 1488, w, 176, card.titulo, card.valor);
+      });
+    }
 
     ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
     ctx.font = "700 36px 'DM Sans', sans-serif";
-    ctx.fillText(MARCA, meio, 1736);
+    ctx.fillText(MARCA, meio, 1718);
+    ctx.fillStyle = "rgba(232, 255, 241, 0.78)";
+    ctx.font = "500 18px 'DM Sans', sans-serif";
+    ctx.fillText("baixe o app na Play store", meio, 1752);
   }
 
   async function buscar(token, fetchFn = fetch, hostname) {
@@ -497,6 +650,7 @@ const SumulaPublica = (() => {
     let categoria = categoriasDisponiveis(snap).some((c) => c.id === hashCat) ? hashCat : "geral";
     if (hashCat === "goleiro") categoria = categoriasDisponiveis(snap).some((c) => c.id === "luva") ? "luva" : categoria;
     let foto = null;
+    const nomeEl = document.getElementById("sp-nome");
     const pintarCats = () => {
       catsEl.innerHTML = categoriasDisponiveis(snap)
         .map(
@@ -505,7 +659,7 @@ const SumulaPublica = (() => {
         )
         .join("");
     };
-    const pintar = () => desenharStory(ctx, snap, categoria, foto);
+    const pintar = () => desenharStory(ctx, snap, categoria, foto, nomeEl?.value);
     pintarCats();
     pintar();
     catsEl.addEventListener("click", (ev) => {
@@ -515,6 +669,7 @@ const SumulaPublica = (() => {
       pintarCats();
       pintar();
     });
+    nomeEl?.addEventListener("input", pintar);
     document.getElementById("sp-foto")?.addEventListener("change", (ev) => {
       const file = ev.target.files && ev.target.files[0];
       if (!file) return;
@@ -532,7 +687,7 @@ const SumulaPublica = (() => {
         if (!blob) return;
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
-        a.download = `Story ${snap.pelada.nome} ${categoria}.png`;
+        a.download = `Story ${snap.pelada.nome} ${nomeLivre(nomeEl?.value) || categoria}.png`;
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 1500);
       }, "image/png");
@@ -564,6 +719,9 @@ const SumulaPublica = (() => {
     pdfDisponivel,
     desenharStory,
     molduraPublica,
+    layoutDoStory,
+    statsDoJogador,
+    cardsDoRodape,
     buscar,
     iniciar,
   };
