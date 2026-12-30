@@ -170,11 +170,11 @@ test("súmula pública: nome livre vira Campeão e cards mudam por destaque", ()
   const livre = rodar(c, "SumulaPublica.layoutDoStory(__snap, 'artilheiro', 'Duda')");
   assert.equal(livre.titulo, "CAMPEÃO");
   assert.equal(livre.nome, "Duda");
-  assert.equal(livre.modo, "jogador");
+  assert.equal(livre.modo, "premios");
   c.__livre = livre;
-  assert.equal(rodar(c, "SumulaPublica.cardsDoRodape(__livre).map((c) => c.titulo + ':' + c.valor).join('|')"), "Pontos:-1|Gols:0|Assistências:0");
-  assert.equal(rodar(c, "SumulaPublica.layoutDoStory(__snap, 'campeao', '').modo"), "time");
-  assert.equal(rodar(c, "SumulaPublica.layoutDoStory(__snap, 'geral', '').modo"), "time");
+  assert.equal(rodar(c, "SumulaPublica.cardsDoRodape(__livre).map((c) => c.titulo + ':' + c.valor).join('|')"), "Artilheiro:Ana|Craque:Bia|Garçom:Caio|Goleiro:Gil");
+  assert.equal(rodar(c, "SumulaPublica.layoutDoStory(__snap, 'campeao', '').modo"), "premios");
+  assert.equal(rodar(c, "SumulaPublica.layoutDoStory(__snap, 'geral', '').modo"), "premios");
   c.__art = rodar(c, "SumulaPublica.layoutDoStory(__snap, 'artilheiro', '')");
   assert.equal(c.__art.modo, "jogador");
   assert.equal(rodar(c, "SumulaPublica.cardsDoRodape(__art).map((c) => c.titulo + ':' + c.valor).join('|')"), "Pontos:9|Gols:4|Assistências:1");
@@ -212,6 +212,15 @@ test("súmula pública: nome livre vira Campeão e cards mudam por destaque", ()
   rodar(c, "SumulaPublica.desenharStory(__ctxTexto, __snap, 'geral', null, '')");
   assert.ok(textos.includes("REI DA PELADA"));
   assert.ok(textos.includes("baixe o app na Play store"));
+  assert.ok(textos.includes("ANA") || textos.includes("Ana"));
+  assert.ok(textos.includes("BIA") || textos.includes("Bia"));
+  textos.length = 0;
+  rodar(c, "SumulaPublica.desenharStory(__ctxTexto, __snap, 'artilheiro', null, 'Duda')");
+  assert.ok(textos.includes("CAMPEÃO"));
+  assert.ok(textos.includes("DUDA"));
+  assert.ok(textos.includes("Ana"));
+  assert.ok(textos.includes("Caio"));
+  assert.ok(!textos.includes("PONTOS"));
   const semTimes = {
     ...SNAPSHOT,
     times: [],

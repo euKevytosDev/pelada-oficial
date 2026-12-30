@@ -297,7 +297,7 @@ const SumulaPublica = (() => {
       </section>
       <section class="sp-bloco" id="sp-estudio">
         <h3>Story 9:16</h3>
-        <p class="sp-ajuda">Escolha o destaque, coloque sua foto ou use as iniciais, e salve o PNG. Se você não for o artilheiro nem o garçom, escreva seu nome para o Story sair como Campeão.</p>
+        <p class="sp-ajuda">Escolha o destaque, coloque sua foto ou use as iniciais, e salve o PNG. Escreva seu nome para aparecer na foto; os destaques da pelada continuam embaixo.</p>
         <div class="sp-cats" id="sp-cats"></div>
         <label class="sp-nome-campo">Seu nome
           <input type="text" id="sp-nome" maxlength="40" placeholder="Ex.: zagueiro, coloque seu nome" autocomplete="name" />
@@ -344,6 +344,7 @@ const SumulaPublica = (() => {
     return {
       campeao: nomePremio(snap?.premios?.campeao) || "—",
       artilheiro: nomePremio(snap?.premios?.artilheiro || snap?.premios?.bolaDeOuro) || "—",
+      craque: nomePremio(snap?.premios?.craque) || "—",
       garcom: nomePremio(snap?.premios?.garcom) || "—",
       goleiro: nomePremio(luva(snap?.premios)) || "—",
       pelada: String(snap?.pelada?.nome || "Pelada").trim() || "Pelada",
@@ -383,22 +384,78 @@ const SumulaPublica = (() => {
     ctx.fillRect(0, y, LARGURA, h);
   }
 
-  function blocoPremio(ctx, x, y, w, h, titulo, nome) {
+  function easeOut(t) {
+    const x = Math.max(0, Math.min(1, Number(t) || 0));
+    return 1 - (1 - x) ** 3;
+  }
+
+  function progressoItem(progresso, indice, total) {
+    const atraso = total <= 1 ? 0 : indice * 0.07;
+    return easeOut((Number(progresso) - atraso) / Math.max(0.2, 1 - atraso));
+  }
+
+  function valorAnimado(valor, progresso) {
+    const n = Number(valor);
+    if (!Number.isFinite(n) || n < 0) return String(valor);
+    return String(Math.round(n * progresso));
+  }
+
+  function sombraTexto(ctx) {
+    ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
+    ctx.shadowBlur = 16;
+    ctx.shadowOffsetY = 2;
+  }
+
+  function desenharRodapeSolto(ctx, itens, progresso) {
+    const lista = Array.isArray(itens) ? itens : [];
+    if (!lista.length) return;
+    const margem = 52;
+    const largura = (LARGURA - margem * 2) / lista.length;
+    const base = 1518;
     ctx.save();
-    roundRect(ctx, x, y, w, h, 28);
-    ctx.fillStyle = "rgba(7, 26, 20, 0.78)";
-    ctx.fill();
-    ctx.strokeStyle = "rgba(31, 170, 108, 0.55)";
+    ctx.strokeStyle = "rgba(245, 197, 24, 0.55)";
     ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(margem + 24, base - 58);
+    ctx.lineTo(LARGURA - margem - 24, base - 58);
     ctx.stroke();
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#f5c518";
-    ctx.font = "700 26px 'Barlow Condensed', sans-serif";
-    ctx.fillText(String(titulo || "").toUpperCase(), x + w / 2, y + Math.round(h * 0.36));
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "700 34px 'DM Sans', sans-serif";
-    ctx.fillText(cortar(ctx, nome, w - 28), x + w / 2, y + Math.round(h * 0.68));
     ctx.restore();
+
+    lista.forEach((item, i) => {
+      const t = progressoItem(progresso, i, lista.length);
+      const cx = margem + largura * i + largura / 2;
+      const sobe = (1 - t) * 18;
+      ctx.save();
+      ctx.globalAlpha = t;
+      ctx.textAlign = "center";
+      sombraTexto(ctx);
+      if (i > 0) {
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = "rgba(216, 245, 231, 0.28)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(margem + largura * i, base - 18);
+        ctx.lineTo(margem + largura * i, base + 92);
+        ctx.stroke();
+        sombraTexto(ctx);
+      }
+      if (item.tipo === "numero") {
+        ctx.fillStyle = "#f5c518";
+        ctx.font = "700 92px 'Barlow Condensed', sans-serif";
+        ctx.fillText(valorAnimado(item.valor, t), cx, base + 28 + sobe);
+        ctx.fillStyle = "rgba(232, 255, 241, 0.9)";
+        ctx.font = "700 22px 'DM Sans', sans-serif";
+        ctx.fillText(String(item.titulo || "").toUpperCase(), cx, base + 72 + sobe);
+      } else {
+        ctx.fillStyle = "#f5c518";
+        ctx.font = "700 22px 'Barlow Condensed', sans-serif";
+        ctx.fillText(String(item.titulo || "").toUpperCase(), cx, base + 8 + sobe);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "700 34px 'DM Sans', sans-serif";
+        ctx.fillText(cortar(ctx, item.valor, largura - 18), cx, base + 56 + sobe);
+      }
+      ctx.restore();
+    });
   }
 
   function fundoSemFoto(ctx, iniciaisTexto) {
@@ -506,16 +563,21 @@ const SumulaPublica = (() => {
     const livre = nomeLivre(nomeDigitado);
     const cat = categoriasDisponiveis(snap).find((c) => c.id === categoria) || categoriasDisponiveis(snap)[0];
     const dados = molduraPublica(snap);
+    const premios = {
+      artilheiro: dados.artilheiro,
+      craque: dados.craque,
+      garcom: dados.garcom,
+      goleiro: dados.goleiro,
+    };
     if (livre) {
-      const stats = statsDoJogador(snap, livre);
-      const goleiro = !!stats?.goleiro;
       return {
         titulo: "CAMPEÃO",
         nome: livre,
         linha: dados.pelada,
         iniciais: iniciais(livre),
-        modo: goleiro ? "goleiro" : "jogador",
-        stats,
+        modo: "premios",
+        stats: null,
+        premios,
       };
     }
     if (cat.id === "geral" || cat.id === "campeao") {
@@ -524,8 +586,9 @@ const SumulaPublica = (() => {
         nome: dados.campeao,
         linha: dados.pelada,
         iniciais: iniciais(dados.campeao),
-        modo: "time",
+        modo: "premios",
         stats: null,
+        premios,
       };
     }
     const stats = completarStatsComPremio(
@@ -545,22 +608,30 @@ const SumulaPublica = (() => {
   }
 
   function cardsDoRodape(layout) {
-    if (layout.modo === "time") return [];
+    if (layout.modo === "premios" || layout.modo === "time") {
+      const p = layout.premios || {};
+      return [
+        { tipo: "nome", titulo: "Artilheiro", valor: p.artilheiro || "—" },
+        { tipo: "nome", titulo: "Craque", valor: p.craque || "—" },
+        { tipo: "nome", titulo: "Garçom", valor: p.garcom || "—" },
+        { tipo: "nome", titulo: "Goleiro", valor: p.goleiro || "—" },
+      ];
+    }
     if (layout.modo === "goleiro") {
       const qtd = numero(layout.stats?.golsSofridos);
-      return [{ titulo: "Menos Gols Sofridos", valor: String(qtd) }];
+      return [{ tipo: "numero", titulo: "Menos Gols Sofridos", valor: String(qtd) }];
     }
     const s = layout.stats || {};
     return [
-      { titulo: "Pontos", valor: String(numero(s.pontos)) },
-      { titulo: "Gols", valor: String(numero(s.gols)) },
-      { titulo: "Assistências", valor: String(numero(s.assistencias)) },
+      { tipo: "numero", titulo: "Pontos", valor: String(numero(s.pontos)) },
+      { tipo: "numero", titulo: "Gols", valor: String(numero(s.gols)) },
+      { tipo: "numero", titulo: "Assistências", valor: String(numero(s.assistencias)) },
     ];
   }
 
-  function desenharStory(ctx, snap, categoria, foto, nomeDigitado) {
-    const dados = molduraPublica(snap);
+  function desenharStory(ctx, snap, categoria, foto, nomeDigitado, progresso) {
     const layout = layoutDoStory(snap, categoria, nomeDigitado);
+    const passo = progresso == null ? 1 : Math.max(0, Math.min(1, Number(progresso) || 0));
     if (foto) desenharCover(ctx, foto, 0, 0, LARGURA, ALTURA);
     else fundoSemFoto(ctx, layout.iniciais);
 
@@ -570,6 +641,7 @@ const SumulaPublica = (() => {
 
     const meio = LARGURA / 2;
     ctx.textAlign = "center";
+    sombraTexto(ctx);
     ctx.fillStyle = "rgba(245, 197, 24, 0.92)";
     ctx.font = "700 26px 'Barlow Condensed', sans-serif";
     ctx.fillText(MARCA, meio, 128);
@@ -579,40 +651,30 @@ const SumulaPublica = (() => {
     ctx.fillStyle = "#ffffff";
     ctx.font = "700 88px 'Barlow Condensed', sans-serif";
     ctx.fillText(cortar(ctx, String(layout.nome || "").toUpperCase(), 900), meio, 268);
+    ctx.shadowBlur = 0;
     ctx.strokeStyle = "rgba(245, 197, 24, 0.85)";
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.moveTo(meio - 86, 290);
     ctx.lineTo(meio + 86, 290);
     ctx.stroke();
+    sombraTexto(ctx);
     ctx.fillStyle = "rgba(232, 255, 241, 0.92)";
     ctx.font = "500 30px 'DM Sans', sans-serif";
     ctx.fillText(cortar(ctx, layout.linha, 860), meio, 342);
+    ctx.shadowBlur = 0;
 
-    if (layout.modo === "time") {
-      const gap = 18;
-      const margem = 48;
-      const w = (LARGURA - margem * 2 - gap * 2) / 3;
-      blocoPremio(ctx, margem, 1488, w, 176, "Artilheiro", dados.artilheiro);
-      blocoPremio(ctx, margem + w + gap, 1488, w, 176, "Garçom", dados.garcom);
-      blocoPremio(ctx, margem + (w + gap) * 2, 1488, w, 176, "Melhor goleiro", dados.goleiro);
-    } else {
-      const cards = cardsDoRodape(layout);
-      const gap = 18;
-      const margem = 48;
-      const w = cards.length === 1 ? 520 : (LARGURA - margem * 2 - gap * (cards.length - 1)) / cards.length;
-      const x0 = cards.length === 1 ? (LARGURA - w) / 2 : margem;
-      cards.forEach((card, i) => {
-        blocoPremio(ctx, x0 + i * (w + gap), 1488, w, 176, card.titulo, card.valor);
-      });
-    }
+    desenharRodapeSolto(ctx, cardsDoRodape(layout), passo);
 
+    ctx.textAlign = "center";
+    sombraTexto(ctx);
     ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
     ctx.font = "700 36px 'DM Sans', sans-serif";
-    ctx.fillText(MARCA, meio, 1718);
+    ctx.fillText(MARCA, meio, 1736);
     ctx.fillStyle = "rgba(232, 255, 241, 0.78)";
     ctx.font = "500 18px 'DM Sans', sans-serif";
-    ctx.fillText("baixe o app na Play store", meio, 1752);
+    ctx.fillText("baixe o app na Play store", meio, 1768);
+    ctx.shadowBlur = 0;
   }
 
   async function buscar(token, fetchFn = fetch, hostname) {
@@ -650,7 +712,9 @@ const SumulaPublica = (() => {
     let categoria = categoriasDisponiveis(snap).some((c) => c.id === hashCat) ? hashCat : "geral";
     if (hashCat === "goleiro") categoria = categoriasDisponiveis(snap).some((c) => c.id === "luva") ? "luva" : categoria;
     let foto = null;
+    let quadro = 0;
     const nomeEl = document.getElementById("sp-nome");
+    const reduzirMovimento = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
     const pintarCats = () => {
       catsEl.innerHTML = categoriasDisponiveis(snap)
         .map(
@@ -659,17 +723,31 @@ const SumulaPublica = (() => {
         )
         .join("");
     };
-    const pintar = () => desenharStory(ctx, snap, categoria, foto, nomeEl?.value);
+    const pintar = (animar) => {
+      if (quadro) cancelAnimationFrame(quadro);
+      if (!animar || reduzirMovimento) {
+        desenharStory(ctx, snap, categoria, foto, nomeEl?.value, 1);
+        return;
+      }
+      const inicio = performance.now();
+      const passo = (agora) => {
+        const p = Math.min(1, (agora - inicio) / 720);
+        desenharStory(ctx, snap, categoria, foto, nomeEl?.value, p);
+        if (p < 1) quadro = requestAnimationFrame(passo);
+        else quadro = 0;
+      };
+      quadro = requestAnimationFrame(passo);
+    };
     pintarCats();
-    pintar();
+    pintar(true);
     catsEl.addEventListener("click", (ev) => {
       const btn = ev.target.closest("[data-cat]");
       if (!btn) return;
       categoria = btn.getAttribute("data-cat");
       pintarCats();
-      pintar();
+      pintar(true);
     });
-    nomeEl?.addEventListener("input", pintar);
+    nomeEl?.addEventListener("input", () => pintar(false));
     document.getElementById("sp-foto")?.addEventListener("change", (ev) => {
       const file = ev.target.files && ev.target.files[0];
       if (!file) return;
@@ -677,12 +755,14 @@ const SumulaPublica = (() => {
       const img = new Image();
       img.onload = () => {
         foto = img;
-        pintar();
+        pintar(true);
         URL.revokeObjectURL(url);
       };
       img.src = url;
     });
     document.getElementById("sp-exportar")?.addEventListener("click", () => {
+      if (quadro) cancelAnimationFrame(quadro);
+      desenharStory(ctx, snap, categoria, foto, nomeEl?.value, 1);
       canvas.toBlob((blob) => {
         if (!blob) return;
         const a = document.createElement("a");
