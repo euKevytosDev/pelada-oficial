@@ -3197,7 +3197,7 @@ async function registrarEventoAoVivo(tipo) {
   if (
     (tipo === "CARTAO_AMARELO" || tipo === "CARTAO_VERMELHO") &&
     typeof PlanoApp !== "undefined" &&
-    !PlanoApp.exigirPro("Cartão amarelo e vermelho fazem parte do Pelada Oficial Pro. Faça o upgrade para liberar.")
+    !PlanoApp.exigirPro("Cartão amarelo e vermelho fazem parte do Pelada Oficial Pro.")
   ) {
     return;
   }
@@ -4794,7 +4794,7 @@ document.getElementById("cfg-emails-semanais")?.addEventListener("change", async
     const data = await AuthAPI.emailPrefs({ emailsSemanais: ligado });
     const atual = getUsuario() || {};
     salvarSessao(getToken(), { ...atual, emailsSemanais: data.emailsSemanais !== false });
-    toast(ligado ? "Resumo semanal ligado" : "Resumo semanal desligado");
+    toast(ligado ? "Convites do Pro ligados" : "Convites do Pro desligados");
   } catch (err) {
     e.currentTarget.checked = !ligado;
     toast(err.message);
@@ -4980,7 +4980,7 @@ function exigirQtdTimesPro(qtd) {
   const n = Number(qtd) || 2;
   if (n <= 3) return true;
   if (typeof PlanoApp === "undefined") return true;
-  return PlanoApp.exigirPro("4 e 5 times fazem parte do Pelada Oficial Pro. Faça o upgrade para liberar.");
+  return PlanoApp.exigirPro("Esse recurso faz parte do Pelada Oficial Pro.");
 }
 
 async function comecarPelada() {

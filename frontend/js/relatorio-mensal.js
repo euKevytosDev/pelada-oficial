@@ -242,7 +242,7 @@ function escHtmlRel(s) {
 }
 
 async function abrirRelatorioMensal() {
-  if (typeof PlanoApp !== "undefined" && !PlanoApp.exigirPro("O relatório do mês faz parte do Pelada Oficial Pro. Faça o upgrade para liberar.")) {
+  if (typeof PlanoApp !== "undefined" && !PlanoApp.exigirPro("O relatório do mês faz parte do Pelada Oficial Pro.")) {
     return;
   }
   estado.telaAntesRelatorio = document.querySelector(".tela.ativa")?.id || "tela-inicio";

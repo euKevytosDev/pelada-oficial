@@ -1,8 +1,6 @@
 package br.com.peladaoficial.service;
 
-import br.com.peladaoficial.model.Pelada;
 import br.com.peladaoficial.model.Usuario;
-import br.com.peladaoficial.repository.PeladaRepository;
 import br.com.peladaoficial.repository.UsuarioRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -10,10 +8,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.List;
 import java.util.Locale;
 
-/** Monta e dispara os e-mails da conta: boas-vindas, senha, plano e resumo semanal. */
+/** Monta e dispara os e-mails da conta: boas-vindas, senha, plano e convite ao Pro. */
 @Service
 public class EmailContaService {
 
@@ -22,7 +19,6 @@ public class EmailContaService {
 
     private final EnvioEmailService envio;
     private final UsuarioRepository usuarioRepository;
-    private final PeladaRepository peladaRepository;
     private final String frontUrl;
     private final String resetUrl;
     private final String descadastroUrl;
@@ -30,13 +26,11 @@ public class EmailContaService {
     public EmailContaService(
             EnvioEmailService envio,
             UsuarioRepository usuarioRepository,
-            PeladaRepository peladaRepository,
             @Value("${app.email.front-url:${app.assinatura.front-url:https://eukevytosdev.github.io/pelada-oficial/}}") String frontUrl,
             @Value("${app.email.reset-url:}") String resetUrl,
             @Value("${app.email.descadastro-url:}") String descadastroUrl) {
         this.envio = envio;
         this.usuarioRepository = usuarioRepository;
-        this.peladaRepository = peladaRepository;
         this.frontUrl = barra(frontUrl);
         this.resetUrl = resetUrl == null || resetUrl.isBlank()
                 ? this.frontUrl + "redefinir-senha.html"
@@ -53,7 +47,7 @@ public class EmailContaService {
                 "Conta criada",
                 "<p>Olá, " + EmailLayout.escapar(nome) + ".</p>"
                         + "<p>Sua conta no app Pelada Oficial está pronta. Dá para montar o elenco, sortear os times e acompanhar o placar no celular.</p>"
-                        + "<p>O jogo continua grátis com até 3 times. O Pro libera 4 e 5 times, cartões, pênaltis, PDF da súmula e o relatório do mês.</p>"
+                        + "<p>O jogo continua grátis com até 3 times. O Pro libera até 4 times, cartões, pênaltis, PDF da súmula, foto nos stories e o relatório do mês.</p>"
                         + EmailLayout.botao(frontUrl, "Abrir o Pelada Oficial"),
                 rodapePadrao()
         );
@@ -113,7 +107,7 @@ public class EmailContaService {
                 "Pro ativado",
                 "<p>Olá, " + EmailLayout.escapar(primeiroNome(usuario)) + ".</p>"
                         + "<p>O Pelada Oficial Pro está ativo nesta conta." + EmailLayout.escapar(prazo) + "</p>"
-                        + "<p>Já dá para usar 4 e 5 times, cartões, pênaltis, PDF da súmula com fotos e o relatório do mês.</p>"
+                        + "<p>Já dá para usar até 4 times, cartões, pênaltis, PDF da súmula com fotos, stories com foto e o relatório do mês.</p>"
                         + EmailLayout.botao(frontUrl, "Abrir o Pelada Oficial"),
                 rodapePadrao()
         );
@@ -137,31 +131,24 @@ public class EmailContaService {
     }
 
     @Transactional
-    public void enviarResumoSemanal(Usuario usuario) {
-        if (ignorar(usuario) || !usuario.isEmailsSemanais()) return;
+    public void enviarConvitePro(Usuario usuario) {
+        if (ignorar(usuario) || !usuario.isEmailsSemanais() || proAtivo(usuario)) return;
         garantirTokenDescadastro(usuario);
         LocalDateTime agora = LocalDateTime.now();
-        List<Pelada> semana = peladaRepository.findByUsuarioNoPeriodo(usuario, agora.minusDays(7), agora.plusMinutes(1));
-        String status = textoPlano(usuario);
-        int qtd = semana.size();
-        String peladas = qtd == 0
-                ? "Nenhuma pelada foi registrada nesta conta nos últimos 7 dias."
-                : (qtd == 1 ? "1 pelada foi registrada" : qtd + " peladas foram registradas")
-                + " nesta conta nos últimos 7 dias.";
         String desc = descadastroUrl + (descadastroUrl.contains("?") ? "&" : "?") + "token=" + usuario.getTokenDescadastro();
         String html = EmailLayout.pagina(
-                "Seu plano nesta semana",
+                "O kit completo do organizador",
                 "<p>Olá, " + EmailLayout.escapar(primeiroNome(usuario)) + ".</p>"
-                        + "<p><strong>" + EmailLayout.escapar(status) + "</strong></p>"
-                        + "<p>" + EmailLayout.escapar(peladas) + "</p>"
+                        + "<p>Sua pelada já roda no plano grátis. O Pelada Oficial Pro libera o que falta para fechar o dia com cara de oficial.</p>"
                         + blocoBeneficios(usuario)
-                        + EmailLayout.botao(frontUrl, "Abrir o Pelada Oficial"),
-                "Você recebe este resumo uma vez por semana. "
-                        + "<a href=\"" + EmailLayout.escapar(desc) + "\" style=\"color:#0b3d2e;\">Parar o resumo semanal</a>."
+                        + EmailLayout.botao(frontUrl, "Ver o Pelada Oficial Pro"),
+                "Você recebe este convite algumas vezes no mês, só enquanto a conta não for Pro. "
+                        + "<a href=\"" + EmailLayout.escapar(desc) + "\" style=\"color:#0b3d2e;\">Parar os convites do Pro</a>."
                         + "<br>" + rodapePadrao()
         );
-        String texto = status + "\n" + peladas + "\n" + frontUrl + "\nParar o resumo: " + desc;
-        envio.enviar(usuario.getEmail(), "Seu plano no Pelada Oficial", html, texto);
+        String texto = "O Pelada Oficial Pro libera até 4 times, cartões, pênaltis, PDF, stories com foto e relatório do mês.\n"
+                + frontUrl + "\nParar os convites: " + desc;
+        envio.enviar(usuario.getEmail(), "Convite ao Pelada Oficial Pro", html, texto);
         usuario.setUltimoEmailSemanalEm(agora);
         usuarioRepository.save(usuario);
     }
@@ -175,24 +162,10 @@ public class EmailContaService {
 
     private String blocoBeneficios(Usuario usuario) {
         if (proAtivo(usuario)) {
-            return "<p>No Pro você segue com 4 e 5 times, cartões, pênaltis, PDF com fotos e relatório do mês.</p>";
+            return "<p>No Pro você segue com até 4 times, cartões, pênaltis, PDF com fotos, stories com foto e relatório do mês.</p>";
         }
         return "<p>No grátis: elenco, sorteio até 3 times, placar, gol e súmula na tela. "
-                + "O Pro custa R$ 39,90 por mês ou R$ 299,90 por ano e libera o kit completo do organizador.</p>";
-    }
-
-    private String textoPlano(Usuario usuario) {
-        if ("CORTESIA".equalsIgnoreCase(nvl(usuario.getPagamentoOrigem()))) {
-            return "Pelada Oficial Pro ativo nesta conta.";
-        }
-        if (proAtivo(usuario)) {
-            String ate = textoExpira(usuario);
-            if ("TRIAL".equalsIgnoreCase(nvl(usuario.getPagamentoOrigem()))) {
-                return ate.isBlank() ? "Teste Pro ativo." : "Teste Pro ativo até " + ate + ".";
-            }
-            return ate.isBlank() ? "Pelada Oficial Pro ativo." : "Pelada Oficial Pro ativo até " + ate + ".";
-        }
-        return "Plano grátis ativo.";
+                + "O Pro custa R$ 39,90 por mês, ou R$ 24,99 por mês no pagamento anual, e libera o kit completo do organizador.</p>";
     }
 
     private boolean proAtivo(Usuario usuario) {

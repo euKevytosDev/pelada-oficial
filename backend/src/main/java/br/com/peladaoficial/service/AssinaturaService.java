@@ -70,7 +70,7 @@ public class AssinaturaService {
 
     public List<Map<String, Object>> catalogo() {
         return List.of(
-                planoPublico(PRO_ANUAL, "Anual", "R$ 299,90", "299.90", "~R$ 24,99/mês. Pix ou cartão avulso."),
+                planoPublico(PRO_ANUAL, "Anual", "R$ 24,99", "299.90", "Esse valor por mês é no pagamento anual."),
                 planoPublico(PRO_MENSAL, "Mensal Pix", "R$ 39,90", "39.90", "Paga uma vez no Pix (30 dias de Pro)."),
                 planoPublico(PRO_MENSAL_RECORRENTE, "Mensal cartão", "R$ 39,90", "39.90",
                         "Renova automaticamente todo mês no cartão.")

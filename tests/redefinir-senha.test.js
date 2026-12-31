@@ -21,9 +21,9 @@ describe("recuperação de senha", () => {
     assert.match(js, /token/);
   });
 
-  it("o descadastro do resumo semanal tem página própria", () => {
+  it("o descadastro dos convites do Pro tem página própria", () => {
     const html = fs.readFileSync(path.join(raiz, "descadastrar-email.html"), "utf8");
     assert.match(html, /descadastrar/);
-    assert.match(html, /resumo semanal/);
+    assert.match(html, /convites do Pro/);
   });
 });

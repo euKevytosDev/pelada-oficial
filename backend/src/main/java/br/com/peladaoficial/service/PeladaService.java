@@ -182,7 +182,7 @@ public class PeladaService {
             assinaturaService.garantirTrialEMap(usuario);
         }
         if (usuario == null || !assinaturaService.proAtivo(usuario)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "4 e 5 times fazem parte do Pelada Oficial Pro");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Até 4 times no sorteio faz parte do Pelada Oficial Pro");
         }
     }
 

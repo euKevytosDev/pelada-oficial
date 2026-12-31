@@ -377,7 +377,8 @@ const StoriesPelada = (() => {
   }
 
   function desenharVertical(ctx, img, dados) {
-    desenharCover(ctx, img, 0, 0, LARGURA, ALTURA);
+    if (img) desenharCover(ctx, img, 0, 0, LARGURA, ALTURA);
+    else fundoSemFoto(ctx);
     faixa(ctx, LARGURA, 0, 500, "rgba(7, 26, 20, 0.78)", "rgba(7, 26, 20, 0)");
     faixa(ctx, LARGURA, 1180, 740, "rgba(7, 26, 20, 0)", "rgba(7, 26, 20, 0.92)");
     moldura(ctx, 28, 28, LARGURA - 56, ALTURA - 56, 36);
@@ -462,6 +463,7 @@ const StoriesPelada = (() => {
   }
 
   function escalaDaFoto(img) {
+    if (!img) return 1;
     const tam = tamanhoDaArte(img);
     const nativa = Math.max(img.width / tam.largura, img.height / tam.altura, 1);
     return Math.min(2, nativa);
@@ -593,8 +595,26 @@ const StoriesPelada = (() => {
       const cat = CATEGORIAS.find((c) => c.id === categoria);
       titulo.textContent = cat && cat.id !== "geral" ? cat.titulo : "Stories da partida";
     }
+    document.getElementById("btn-stories-trocar")?.classList.toggle("oculto", !temPro());
     abrirPreview(previewUrl, canvas.width > canvas.height);
     return arteAtual;
+  }
+
+  function temPro() {
+    return typeof PlanoApp !== "undefined" && PlanoApp.temPro();
+  }
+
+  function pedirProParaFoto() {
+    if (typeof PlanoApp !== "undefined") {
+      PlanoApp.exigirPro("Foto personalizada para stories faz parte do Pelada Oficial Pro.");
+    } else if (typeof toast === "function") {
+      toast("Foto personalizada para stories faz parte do Pelada Oficial Pro.");
+    }
+  }
+
+  async function gerarSemFoto(resumo) {
+    const canvas = await montarArte(null, resumo);
+    return publicarCanvas(canvas, resumo, "geral");
   }
 
   async function gerarComArquivo(file, resumo) {
@@ -660,6 +680,12 @@ const StoriesPelada = (() => {
   }
 
   async function iniciarGeral(resumo) {
+    if (!temPro()) {
+      const gerar = () => gerarSemFoto(resumo);
+      if (typeof comLoading === "function") await comLoading(gerar, "Montando o stories...");
+      else await gerar();
+      return;
+    }
     const file = await escolherArquivo();
     if (!file) return;
     const gerar = () => gerarComArquivo(file, resumo);
@@ -695,6 +721,10 @@ const StoriesPelada = (() => {
   }
 
   async function trocarFotoAtual() {
+    if (!temPro()) {
+      pedirProParaFoto();
+      return;
+    }
     fecharPreview();
     const resumo = resumoAtual || (typeof estado !== "undefined" ? estado.resumoAtual : null);
     if (!resumo) return;

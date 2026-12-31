@@ -25,7 +25,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="css/estilo.css?v=20261231b" />
+  <link rel="stylesheet" href="css/estilo.css?v=20261231d" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -270,7 +270,7 @@
           <p class="cfg-conta-linha" id="cfg-conta-email">—</p>
           <label class="cfg-check">
             <input type="checkbox" id="cfg-emails-semanais" checked />
-            Receber o resumo semanal do plano
+            Receber convites do Pro por e-mail
           </label>
           <div id="cfg-senha-bloco">
             <label id="cfg-senha-atual-wrap">
@@ -313,10 +313,10 @@
 
           <ul class="plano-beneficios" aria-label="Benefícios do Pelada Oficial Pro">
             <li>
-              <span class="plano-ben-marca" aria-hidden="true">5×</span>
+              <span class="plano-ben-marca" aria-hidden="true">4×</span>
               <div>
-                <strong>4 e 5 times no sorteio</strong>
-                <p>Pelada grande: no grátis vai até 3. No Pro você monta 4 ou 5 times equilibrados.</p>
+                <strong>Até 4 times no sorteio</strong>
+                <p>Pelada grande: no grátis vai até 3. No Pro você monta até 4 times equilibrados.</p>
               </div>
             </li>
             <li>
@@ -348,6 +348,13 @@
               </div>
             </li>
             <li>
+              <span class="plano-ben-marca" aria-hidden="true">📱</span>
+              <div>
+                <strong>Foto personalizada para stories</strong>
+                <p>Escolha a foto da galeria e monte o stories da pelada com a sua imagem.</p>
+              </div>
+            </li>
+            <li>
               <span class="plano-ben-marca" aria-hidden="true">Mês</span>
               <div>
                 <strong>Relatório do mês</strong>
@@ -361,8 +368,8 @@
               <p class="plano-tag">Mais vantajoso</p>
               <p class="plano-trial-chip">7 dias grátis inclusos</p>
               <h3>Anual</h3>
-              <p class="plano-preco">R$ 299,90<span>/ano</span></p>
-              <p class="plano-equiv">Depois ~R$ 24,99/mês · Pix ou cartão</p>
+              <p class="plano-preco">R$ 24,99<span>/mês</span></p>
+              <p class="plano-equiv">Esse valor por mês é no pagamento anual</p>
               <button type="button" class="btn btn-principal" id="btn-plano-anual">Começar 7 dias grátis</button>
             </article>
 
@@ -370,7 +377,6 @@
               <p class="plano-trial-chip">7 dias grátis inclusos</p>
               <h3>Mensal</h3>
               <p class="plano-preco">R$ 39,90<span>/mês</span></p>
-              <p class="plano-equiv">Depois cobra · Pix avulso ou cartão</p>
               <button type="button" class="btn btn-principal" id="btn-plano-mensal-cartao">Começar no cartão</button>
               <button type="button" class="btn btn-secundario" id="btn-plano-mensal-pix">Pix (pagamento único)</button>
             </article>
@@ -381,15 +387,14 @@
               <p class="plano-tag">Google Play</p>
               <p class="plano-trial-chip">7 dias grátis na Play</p>
               <h3>Anual</h3>
-              <p class="plano-preco">R$ 299,90<span>/ano</span></p>
-              <p class="plano-equiv">Teste 7 dias · depois ~R$ 24,99/mês</p>
+              <p class="plano-preco">R$ 24,99<span>/mês</span></p>
+              <p class="plano-equiv">Esse valor por mês é no pagamento anual</p>
               <button type="button" class="btn btn-principal" id="btn-plano-play-anual">Começar 7 dias grátis</button>
             </article>
             <article class="plano-oferta">
               <p class="plano-trial-chip">7 dias grátis na Play</p>
               <h3>Mensal</h3>
               <p class="plano-preco">R$ 39,90<span>/mês</span></p>
-              <p class="plano-equiv">Teste 7 dias · depois R$ 39,90/mês</p>
               <button type="button" class="btn btn-principal" id="btn-plano-play-mensal">Começar 7 dias grátis</button>
               <button type="button" class="btn btn-secundario" id="btn-plano-play-restaurar">Restaurar compras</button>
             </article>
@@ -397,8 +402,8 @@
 
           <p class="plano-rodape-dica oculto" id="plano-aviso-cortesia">Esta conta já tem Pelada Oficial Pro liberado sem
             cobrança (conta de desenvolvimento).</p>
-          <p class="plano-rodape-dica">No grátis: até 3 times, placar, gol e ver a súmula. No Pro: 4–5 times, cartões,
-            pênaltis, PDF com fotos e relatório do mês.</p>
+          <p class="plano-rodape-dica">No grátis: até 3 times, placar, gol e ver a súmula. No Pro: até 4 times, cartões,
+            pênaltis, PDF com fotos, stories com foto e relatório do mês.</p>
         </div>
       </section>
 
@@ -416,10 +421,11 @@
           <p class="pago-ok-lead" id="pago-ok-lead">Sua conta já está com o Pro ativo. Aproveite os recursos do
             organizador.</p>
           <ul class="pago-ok-lista" aria-label="Recursos liberados">
-            <li>4 e 5 times no sorteio</li>
+            <li>Até 4 times no sorteio</li>
             <li>Cartões amarelo e vermelho</li>
             <li>Desempate nos pênaltis</li>
             <li>PDF da súmula com fotos</li>
+            <li>Foto personalizada para stories</li>
             <li>Relatório do mês</li>
           </ul>
           <button type="button" class="btn btn-principal btn-block" id="btn-pago-ok-continuar">Continuar</button>
@@ -820,20 +826,20 @@
 
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="js/api.js?v=20261231c"></script>
-  <script src="js/config.js?v=20261231b"></script>
+  <script src="js/config.js?v=20261231d"></script>
   <script src="js/play-billing.js?v=20261231c"></script>
-  <script src="js/plano.js?v=20261231c"></script>
+  <script src="js/plano.js?v=20261231d"></script>
   <script src="js/local-jogo.js?v=20261229g"></script>
   <script src="js/premio-fotos.js?v=20261231b"></script>
   <script src="js/pdf-download.js?v=20261028f"></script>
   <script src="js/resumo.js?v=20261231b"></script>
-  <script src="js/stories.js?v=20261231b"></script>
+  <script src="js/stories.js?v=20261231d"></script>
   <script src="js/compartilhar-sumula.js?v=20261231b"></script>
-  <script src="js/relatorio-mensal.js?v=20261231b"></script>
+  <script src="js/relatorio-mensal.js?v=20261231d"></script>
   <script src="js/sumula-manual.js?v=20261019a"></script>
-  <script src="js/penaltis.js?v=20261231b"></script>
+  <script src="js/penaltis.js?v=20261231d"></script>
   <script src="js/celebracao.js?v=20261203b"></script>
-  <script src="js/app.js?v=20261231b"></script>
+  <script src="js/app.js?v=20261231d"></script>
 </body>
 
 </html>

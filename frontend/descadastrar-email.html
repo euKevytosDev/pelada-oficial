@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#0B3D2E" />
-  <title>Resumo semanal · Pelada Oficial</title>
+  <title>Convites do Pro · Pelada Oficial</title>
   <link rel="icon" type="image/svg+xml" href="soccer-ball-svgrepo-com.svg" />
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=DM+Sans:wght@400;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/estilo.css?v=20261231b" />
+  <link rel="stylesheet" href="css/estilo.css?v=20261231d" />
   <style>
     body { margin: 0; min-height: 100vh; background: linear-gradient(180deg, #0b3d2e, #146b4a 42%, #f3efe4 42%); font-family: "DM Sans", sans-serif; color: #10231c; }
     .rs-app { max-width: 440px; margin: 0 auto; padding: 28px 16px 48px; }
@@ -22,7 +22,7 @@
     </div>
     <section class="card-form" id="ds-caixa">
       <p id="ds-texto">Conferindo o link…</p>
-      <button type="button" class="btn btn-principal oculto" id="ds-btn">Parar o resumo semanal</button>
+      <button type="button" class="btn btn-principal oculto" id="ds-btn">Parar os convites do Pro</button>
       <a class="btn btn-secundario" href="index.html">Voltar ao app</a>
     </section>
   </main>
@@ -47,10 +47,10 @@
           return;
         }
         if (!data.emailsSemanais) {
-          texto.textContent = "O resumo semanal já está desligado nesta conta.";
+          texto.textContent = "Os convites do Pro já estão desligados nesta conta.";
           return;
         }
-        texto.textContent = "Você pode parar o resumo semanal do plano. Os e-mails de senha e de segurança continuam.";
+        texto.textContent = "Você pode parar os e-mails de convite do Pro. Os e-mails de senha e de segurança continuam.";
         btn.classList.remove("oculto");
       } catch (_) {
         texto.textContent = "Não deu para conferir o link agora.";

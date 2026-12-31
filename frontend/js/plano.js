@@ -108,10 +108,11 @@ const PlanoApp = (() => {
     const ancora =
       `<p class="paywall-ancora">Menos de <strong>R$ 2 por jogador</strong> no mês · rachado no grupo</p>`;
     const lista = `<ul class="paywall-lista">
-             <li>4 e 5 times no sorteio</li>
+             <li>Até 4 times no sorteio</li>
              <li>Cartões amarelo e vermelho</li>
              <li>Desempate nos pênaltis</li>
              <li>PDF da súmula com fotos</li>
+             <li>Foto personalizada para stories</li>
              <li>Relatório do mês (artilheiro, cartões, luva…)</li>
            </ul>`;
     const corpo = nativo
@@ -127,15 +128,14 @@ const PlanoApp = (() => {
                <p class="paywall-tag">Mais vantajoso</p>
                <p class="paywall-trial-chip">7 dias grátis</p>
                <strong>Anual</strong>
-               <p class="paywall-preco">R$ 299,90<span>/ano</span></p>
-               <p class="paywall-equiv">Depois ~R$ 24,99/mês</p>
+               <p class="paywall-preco">R$ 24,99<span>/mês</span></p>
+               <p class="paywall-equiv">Esse valor por mês é no pagamento anual</p>
                <button type="button" class="btn btn-principal" id="paywall-btn-play-anual">Começar 7 dias grátis</button>
              </article>
              <article class="paywall-oferta">
                <p class="paywall-trial-chip">7 dias grátis</p>
                <strong>Mensal</strong>
                <p class="paywall-preco">R$ 39,90<span>/mês</span></p>
-               <p class="paywall-equiv">Depois R$ 39,90/mês</p>
                <button type="button" class="btn btn-principal" id="paywall-btn-play-mensal">Começar 7 dias grátis</button>
              </article>
            </div>
@@ -154,15 +154,14 @@ const PlanoApp = (() => {
                <p class="paywall-tag">Mais vantajoso</p>
                <p class="paywall-trial-chip">7 dias grátis</p>
                <strong>Anual</strong>
-               <p class="paywall-preco">R$ 299,90<span>/ano</span></p>
-               <p class="paywall-equiv">Depois ~R$ 24,99/mês · Pix ou cartão</p>
+               <p class="paywall-preco">R$ 24,99<span>/mês</span></p>
+               <p class="paywall-equiv">Esse valor por mês é no pagamento anual</p>
                <button type="button" class="btn btn-principal" id="paywall-btn-anual">Começar 7 dias grátis</button>
              </article>
              <article class="paywall-oferta">
                <p class="paywall-trial-chip">7 dias grátis</p>
                <strong>Mensal</strong>
                <p class="paywall-preco">R$ 39,90<span>/mês</span></p>
-               <p class="paywall-equiv">Cartão renova todo mês · ou Pix avulso</p>
                <button type="button" class="btn btn-principal" id="paywall-btn-mensal-cartao">Começar no cartão</button>
                <button type="button" class="btn btn-secundario paywall-btn-pix" id="paywall-btn-mensal-pix">Pix</button>
              </article>
@@ -255,7 +254,7 @@ const PlanoApp = (() => {
       if (n <= 3) return;
       if (temPro()) return;
       selectEl.value = "3";
-      mostrarPaywallPro("4 e 5 times fazem parte do Pelada Oficial Pro. Faça o upgrade para liberar.");
+      mostrarPaywallPro("Esse recurso faz parte do Pelada Oficial Pro.");
     });
   }
 
@@ -339,7 +338,7 @@ const PlanoApp = (() => {
     const lead = document.getElementById("pago-ok-lead");
     if (!lead) return;
     if (a.proAtivo && a.expiraEmTexto) {
-      lead.textContent = `Pelada Oficial Pro ativo até ${a.expiraEmTexto}. Aproveite 4–5 times, cartões, pênaltis, PDF e relatório.`;
+      lead.textContent = `Pelada Oficial Pro ativo até ${a.expiraEmTexto}. Aproveite até 4 times, cartões, pênaltis, PDF, stories com foto e relatório.`;
     } else if (a.proAtivo) {
       lead.textContent = "Sua conta já está com o Pelada Oficial Pro ativo. Aproveite os recursos do organizador.";
     } else {

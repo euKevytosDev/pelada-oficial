@@ -12,7 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.List;
 
-/** Agenda os e-mails de plano: resumo semanal e aviso de fim do teste. */
+/** Agenda os e-mails de plano: convite ao Pro e aviso de fim do teste. */
 @Component
 public class EmailAgendaJob {
 
@@ -34,28 +34,29 @@ public class EmailAgendaJob {
         this.emailContaService = emailContaService;
     }
 
-    /** Segunda 9h no horário de Brasília. */
-    @Scheduled(cron = "0 0 9 * * MON", zone = "America/Sao_Paulo")
+    /** Dia 1 e 15, 9h no horário de Brasília: convite só para quem ainda não é Pro. */
+    @Scheduled(cron = "0 0 9 1,15 * *", zone = "America/Sao_Paulo")
     @Transactional
-    public void resumoSemanal() {
+    public void convitePro() {
         if (!jobsAtivos) return;
         LocalDateTime agora = LocalDateTime.now();
         List<Usuario> contas = usuarioRepository.findByEmailsSemanaisTrue();
         int enviados = 0;
         for (Usuario usuario : contas) {
             if (usuario.getCriadoEm() != null && usuario.getCriadoEm().isAfter(agora.minusDays(2))) continue;
+            if (assinaturaService.proAtivo(usuario)) continue;
             if (usuario.getUltimoEmailSemanalEm() != null
-                    && usuario.getUltimoEmailSemanalEm().isAfter(agora.minusDays(6))) {
+                    && usuario.getUltimoEmailSemanalEm().isAfter(agora.minusDays(12))) {
                 continue;
             }
             try {
-                emailContaService.enviarResumoSemanal(usuario);
+                emailContaService.enviarConvitePro(usuario);
                 enviados++;
             } catch (Exception e) {
-                log.error("Falha no resumo semanal da conta {}", usuario.getId(), e);
+                log.error("Falha no convite Pro da conta {}", usuario.getId(), e);
             }
         }
-        log.info("Resumo semanal de planos: {} e-mails", enviados);
+        log.info("Convites do Pro: {} e-mails", enviados);
     }
 
     /** Todo dia 9h15: avisa quem está no último dia do teste Pro. */

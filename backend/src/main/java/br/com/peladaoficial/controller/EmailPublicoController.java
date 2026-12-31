@@ -37,7 +37,7 @@ public class EmailPublicoController {
         }
         usuario.setEmailsSemanais(false);
         usuarioRepository.save(usuario);
-        return Map.of("ok", true, "message", "Pronto. Você não recebe mais o resumo semanal.");
+        return Map.of("ok", true, "message", "Pronto. Você não recebe mais os convites do Pro.");
     }
 
     private Usuario buscar(String token) {
