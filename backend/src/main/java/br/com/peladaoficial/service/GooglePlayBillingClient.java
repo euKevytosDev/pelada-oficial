@@ -75,6 +75,15 @@ public class GooglePlayBillingClient {
     }
 
     public AssinaturaPlay verificarAssinatura(String purchaseToken) {
+        AssinaturaPlay play = consultarAssinatura(purchaseToken);
+        if (!play.ativa()) {
+            throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED,
+                    "Assinatura Play não está ativa (" + play.estado() + ")");
+        }
+        return play;
+    }
+
+    public AssinaturaPlay consultarAssinatura(String purchaseToken) {
         if (!configurado()) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "Play Billing no servidor ainda não está configurado (credenciais Google)");
@@ -100,15 +109,8 @@ public class GooglePlayBillingClient {
             }
             JsonNode root = objectMapper.readTree(res.body());
             String state = text(root, "subscriptionState");
-            boolean ativa = state != null && (
-                    state.contains("ACTIVE")
-                            || state.contains("IN_GRACE_PERIOD")
-                            || state.contains("IN_ACCOUNT_HOLD")
-            );
-            if (!ativa) {
-                throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED,
-                        "Assinatura Play não está ativa (" + state + ")");
-            }
+            boolean ativa = estadoAtivo(state);
+            boolean pendente = estadoPendente(state);
 
             String productId = PRODUCT_ID;
             String basePlanId = null;
@@ -130,13 +132,68 @@ public class GooglePlayBillingClient {
             if (expira == null) {
                 expira = LocalDateTime.now().plusDays(35);
             }
-            return new AssinaturaPlay(productId, basePlanId, expira, state, true);
+            return new AssinaturaPlay(productId, basePlanId, expira, state, ativa, pendente);
         } catch (ResponseStatusException e) {
             throw e;
         } catch (Exception e) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
                     "Falha ao validar compra na Google Play: " + e.getMessage());
         }
+    }
+
+    /** Confirma a compra na Play. Sem isso a loja bloqueia nova tentativa do mesmo plano. */
+    public void reconhecerAssinatura(String purchaseToken) {
+        if (!configurado()) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Play Billing no servidor ainda não está configurado (credenciais Google)");
+        }
+        if (purchaseToken == null || purchaseToken.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Token da compra ausente");
+        }
+        try {
+            String token = accessToken();
+            String enc = URLEncoder.encode(purchaseToken.trim(), StandardCharsets.UTF_8);
+            String url = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/"
+                    + packageName
+                    + "/purchases/subscriptions/"
+                    + PRODUCT_ID
+                    + "/tokens/"
+                    + enc
+                    + ":acknowledge";
+            HttpRequest req = HttpRequest.newBuilder(URI.create(url))
+                    .header("Authorization", "Bearer " + token)
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString("{}"))
+                    .build();
+            HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString());
+            if (res.statusCode() < 400) return;
+            String body = res.body() == null ? "" : res.body().toLowerCase(Locale.ROOT);
+            if (res.statusCode() == 400 && (body.contains("already") || body.contains("acknowledged"))) {
+                return;
+            }
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                    "Google Play recusou a confirmação da compra (" + res.statusCode() + ")");
+        } catch (ResponseStatusException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                    "Falha ao confirmar compra na Google Play: " + e.getMessage());
+        }
+    }
+
+    static boolean estadoAtivo(String state) {
+        return state != null && (
+                state.contains("ACTIVE")
+                        || state.contains("IN_GRACE_PERIOD")
+                        || state.contains("IN_ACCOUNT_HOLD")
+        );
+    }
+
+    static boolean estadoPendente(String state) {
+        return state != null
+                && state.contains("PENDING")
+                && !state.contains("CANCELED")
+                && !state.contains("CANCELLED");
     }
 
     private String accessToken() throws IOException {
@@ -178,7 +235,8 @@ public class GooglePlayBillingClient {
             String basePlanId,
             LocalDateTime expiraEm,
             String estado,
-            boolean ativa
+            boolean ativa,
+            boolean pendente
     ) {
         public boolean produtoOk() {
             return productId != null && productId.toLowerCase(Locale.ROOT).contains("reidapelada");

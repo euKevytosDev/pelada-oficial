@@ -253,15 +253,85 @@ public class AssinaturaService {
         }
 
         GooglePlayBillingClient.AssinaturaPlay play =
-                googlePlayBillingClient.verificarAssinatura(req.getPurchaseToken());
-        String productId = play.productId() != null ? play.productId() : req.getProductId();
+                googlePlayBillingClient.consultarAssinatura(req.getPurchaseToken());
+        validarProdutoPlay(play, req.getProductId());
+        if (play.pendente()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Pagamento ainda pendente na Google Play");
+        }
+        if (!play.ativa()) {
+            throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED,
+                    "Assinatura Play não está ativa (" + play.estado() + ")");
+        }
+        Map<String, Object> mapa = ativarAssinaturaPlay(usuario, req.getPurchaseToken(), play);
+        reconhecerSemFalhar(req.getPurchaseToken());
+        return mapa;
+    }
+
+    /**
+     * Recupera compra presa: se a Play recusou o pagamento, confirma sem ativar o Pro
+     * para a pessoa poder tentar de novo. Se ainda estiver ativa, libera o plano.
+     */
+    @Transactional
+    public Map<String, Object> recuperarCompraPlay(Usuario usuario, br.com.peladaoficial.dto.PlayCompraRequest req) {
+        garantirTrialEMap(usuario);
+        if (!usuarioPersistido(usuario)) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Faça login de novo");
+        }
+        if (emailCortesia(usuario)) {
+            Map<String, Object> mapa = toMap(usuario);
+            mapa.put("pendente", false);
+            mapa.put("liberadoParaNovaCompra", true);
+            return mapa;
+        }
+        if (req == null || req.getPurchaseToken() == null || req.getPurchaseToken().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Token da compra ausente");
+        }
+        String pkg = nvl(req.getPackageName(), GooglePlayBillingClient.PACKAGE_PADRAO);
+        if (!googlePlayBillingClient.packageName().equals(pkg)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Pacote Android inválido");
+        }
+
+        GooglePlayBillingClient.AssinaturaPlay play =
+                googlePlayBillingClient.consultarAssinatura(req.getPurchaseToken());
+        validarProdutoPlay(play, req.getProductId());
+
+        Map<String, Object> mapa;
+        if (play.ativa()) {
+            mapa = ativarAssinaturaPlay(usuario, req.getPurchaseToken(), play);
+            reconhecerSemFalhar(req.getPurchaseToken());
+            mapa.put("pendente", false);
+            mapa.put("liberadoParaNovaCompra", false);
+            return mapa;
+        }
+        if (play.pendente()) {
+            mapa = toMap(usuario);
+            mapa.put("pendente", true);
+            mapa.put("liberadoParaNovaCompra", false);
+            mapa.put("estadoPlay", play.estado());
+            return mapa;
+        }
+
+        reconhecerSemFalhar(req.getPurchaseToken());
+        mapa = toMap(usuario);
+        mapa.put("pendente", false);
+        mapa.put("liberadoParaNovaCompra", true);
+        mapa.put("estadoPlay", play.estado());
+        return mapa;
+    }
+
+    private void validarProdutoPlay(GooglePlayBillingClient.AssinaturaPlay play, String productIdReq) {
+        String productId = play.productId() != null ? play.productId() : productIdReq;
         if (productId == null
                 || (!GooglePlayBillingClient.PRODUCT_ID.equals(productId)
                 && !productId.toLowerCase(Locale.ROOT).contains("reidapelada"))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Produto Play inválido");
         }
+    }
 
-        String tokenId = req.getPurchaseToken().trim();
+    private Map<String, Object> ativarAssinaturaPlay(Usuario usuario, String purchaseToken,
+                                                     GooglePlayBillingClient.AssinaturaPlay play) {
+        String tokenId = purchaseToken.trim();
         String dedupeKey = "play:" + Integer.toHexString(tokenId.hashCode()) + ":"
                 + (tokenId.length() > 24 ? tokenId.substring(tokenId.length() - 24) : tokenId);
         if (dedupeKey.length() > 80) dedupeKey = dedupeKey.substring(0, 80);
@@ -279,6 +349,14 @@ public class AssinaturaService {
             emailContaService.proAtivado(usuario);
         }
         return toMap(usuario);
+    }
+
+    private void reconhecerSemFalhar(String purchaseToken) {
+        try {
+            googlePlayBillingClient.reconhecerAssinatura(purchaseToken);
+        } catch (Exception ignored) {
+            /* o app ainda tenta confirmar no aparelho */
+        }
     }
 
     private void ativarProPorPagamento(String ext, CatalogoPlano plano, String paymentId, String origem) {

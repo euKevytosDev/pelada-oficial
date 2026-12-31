@@ -685,6 +685,12 @@ const PeladaAPI = {
       body: JSON.stringify(dados || {}),
       retry: false,
     }),
+  recuperarCompraPlay: (dados) =>
+    api("/assinatura/play/recuperar", {
+      method: "POST",
+      body: JSON.stringify(dados || {}),
+      retry: false,
+    }),
   relatorioMensal: (ano, mes, extras) => {
     const q = new URLSearchParams();
     if (ano != null) q.set("ano", String(ano));

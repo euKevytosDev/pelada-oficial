@@ -273,6 +273,19 @@ const PlanoApp = (() => {
         emailsSemanais: me.emailsSemanais,
         assinatura: me.assinatura || atual.assinatura,
       });
+      if (typeof PlayBillingApp !== "undefined" && PlayBillingApp.disponivel()) {
+        try {
+          await PlayBillingApp.recuperarPendentes();
+          const me2 = await PeladaAPI.me();
+          const atual2 = getUsuario() || {};
+          salvarSessao(getToken(), {
+            ...atual2,
+            assinatura: me2.assinatura || atual2.assinatura,
+          });
+        } catch (_) {
+          /* Play pode estar indisponível no boot */
+        }
+      }
       pintar();
     } catch (_) {
       pintar();

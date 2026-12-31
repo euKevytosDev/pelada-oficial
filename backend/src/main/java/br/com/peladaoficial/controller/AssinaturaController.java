@@ -39,6 +39,12 @@ public class AssinaturaController {
         return assinaturaService.ativarCompraPlay(u, request);
     }
 
+    @PostMapping("/assinatura/play/recuperar")
+    public Map<String, Object> recuperarPlay(@RequestBody(required = false) br.com.peladaoficial.dto.PlayCompraRequest request) {
+        Usuario u = authSupport.usuarioAtual();
+        return assinaturaService.recuperarCompraPlay(u, request);
+    }
+
     @RequestMapping(value = "/assinatura/webhook", method = {RequestMethod.GET, RequestMethod.POST})
     public Map<String, String> webhook(@RequestParam(value = "data.id", required = false) String dataId,
                                        @RequestParam(value = "id", required = false) String id,
