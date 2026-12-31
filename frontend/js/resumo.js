@@ -43,9 +43,9 @@ function htmlRodapeMarcaResumo() {
   const a = typeof getUsuario === "function" ? getUsuario()?.assinatura || {} : {};
   const proPago = !!a.proAtivo && !a.trial;
   if (proPago) {
-    return `<footer class="resumo-rodape">Gerado por Rei da Pelada</footer>`;
+    return `<footer class="resumo-rodape">Gerado por Pelada Oficial</footer>`;
   }
-  return `<footer class="resumo-rodape resumo-rodape-promo">Gerado por Rei da Pelada · Organize sua pelada aqui</footer>`;
+  return `<footer class="resumo-rodape resumo-rodape-promo">Gerado por Pelada Oficial · Organize sua pelada aqui</footer>`;
 }
 
 /** Agrupa nomes iguais: João, João → João (2) — usado em listas compactas */
@@ -624,7 +624,7 @@ function renderResumoOficial(resumo) {
 }
 
 async function baixarPdfResumo() {
-  if (typeof PlanoApp !== "undefined" && !PlanoApp.exigirPro("Para baixar o PDF, faça o upgrade para o Rei da Pelada Pro")) return;
+  if (typeof PlanoApp !== "undefined" && !PlanoApp.exigirPro("Para baixar o PDF, faça o upgrade para o Pelada Oficial Pro")) return;
   const el = document.getElementById("resumo-oficial");
   if (!el) return;
   if (typeof html2pdf === "undefined") {
@@ -654,7 +654,7 @@ async function baixarPdfResumo() {
 }
 
 async function baixarPdfElemento(elId, filename) {
-  if (typeof PlanoApp !== "undefined" && !PlanoApp.exigirPro("Para baixar o PDF, faça o upgrade para o Rei da Pelada Pro")) return;
+  if (typeof PlanoApp !== "undefined" && !PlanoApp.exigirPro("Para baixar o PDF, faça o upgrade para o Pelada Oficial Pro")) return;
   const el = document.getElementById(elId);
   if (!el) return;
   if (typeof html2pdf === "undefined") {

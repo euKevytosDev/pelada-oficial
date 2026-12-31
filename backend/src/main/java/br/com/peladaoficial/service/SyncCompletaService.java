@@ -204,7 +204,7 @@ public class SyncCompletaService {
                 .anyMatch(e -> e.getTipo() == TipoEvento.CARTAO_AMARELO || e.getTipo() == TipoEvento.CARTAO_VERMELHO);
         if (!temCartao) return null;
         assinaturaService.garantirTrialEMap(usuario);
-        return assinaturaService.proAtivo(usuario) ? null : "Cartões fazem parte do Rei da Pelada Pro";
+        return assinaturaService.proAtivo(usuario) ? null : "Cartões fazem parte do Pelada Oficial Pro";
     }
 
     private static String cortarOuNull(String valor, int tamanho) {

@@ -1,5 +1,5 @@
 /**
- * Rei da Pelada Pro — status na conta + paywall na web.
+ * Pelada Oficial Pro — status na conta + paywall na web.
  * No app nativo (Play) não abre checkout (regra da loja).
  */
 const PlanoApp = (() => {
@@ -44,9 +44,9 @@ const PlanoApp = (() => {
     if (!status) return;
     if (a.proAtivo) {
       if (a.cortesia) {
-        status.textContent = "Rei da Pelada Pro ativo nesta conta (desenvolvimento, sem cobrança).";
+        status.textContent = "Pelada Oficial Pro ativo nesta conta (desenvolvimento, sem cobrança).";
       } else {
-        const tipo = a.trial ? "Teste Pro" : "Rei da Pelada Pro";
+        const tipo = a.trial ? "Teste Pro" : "Pelada Oficial Pro";
         const ate = a.expiraEmTexto ? ` até ${a.expiraEmTexto}` : "";
         status.textContent = `${tipo} ativo${ate}.`;
       }
@@ -92,12 +92,12 @@ const PlanoApp = (() => {
   function mostrarPaywallPro(mensagem) {
     const a = assinatura();
     if (a.cortesia) {
-      toast("Sua conta já tem o Rei da Pelada Pro liberado.");
+      toast("Sua conta já tem o Pelada Oficial Pro liberado.");
       return;
     }
 
     const nativo = typeof isAppNativo === "function" && isAppNativo();
-    const msg = mensagem || "Esse recurso faz parte do Rei da Pelada Pro.";
+    const msg = mensagem || "Esse recurso faz parte do Pelada Oficial Pro.";
     const trialFaixa = `<div class="paywall-trial" role="status">
              <p class="paywall-trial-selo">7 dias grátis</p>
              <p class="paywall-trial-titulo">${nativo ? "Teste na Play sem pagar agora" : "Teste o Pro sem pagar agora"}</p>
@@ -116,7 +116,7 @@ const PlanoApp = (() => {
            </ul>`;
     const corpo = nativo
       ? `<div class="paywall">
-           <p class="paywall-selo">Rei da Pelada Pro</p>
+           <p class="paywall-selo">Pelada Oficial Pro</p>
            <p class="paywall-lead">Assine pela Google Play</p>
            ${trialFaixa}
            <p class="paywall-msg">${escaparHtml(msg)}</p>
@@ -143,7 +143,7 @@ const PlanoApp = (() => {
            <p class="dica">Pagamento pela Google Play · cancele antes do fim do teste e não cobra.</p>
          </div>`
       : `<div class="paywall">
-           <p class="paywall-selo">Rei da Pelada Pro</p>
+           <p class="paywall-selo">Pelada Oficial Pro</p>
            <p class="paywall-lead">Upgrade do organizador</p>
            ${trialFaixa}
            <p class="paywall-msg">${escaparHtml(msg)}</p>
@@ -255,7 +255,7 @@ const PlanoApp = (() => {
       if (n <= 3) return;
       if (temPro()) return;
       selectEl.value = "3";
-      mostrarPaywallPro("4 e 5 times fazem parte do Rei da Pelada Pro. Faça o upgrade para liberar.");
+      mostrarPaywallPro("4 e 5 times fazem parte do Pelada Oficial Pro. Faça o upgrade para liberar.");
     });
   }
 
@@ -326,9 +326,9 @@ const PlanoApp = (() => {
     const lead = document.getElementById("pago-ok-lead");
     if (!lead) return;
     if (a.proAtivo && a.expiraEmTexto) {
-      lead.textContent = `Rei da Pelada Pro ativo até ${a.expiraEmTexto}. Aproveite 4–5 times, cartões, pênaltis, PDF e relatório.`;
+      lead.textContent = `Pelada Oficial Pro ativo até ${a.expiraEmTexto}. Aproveite 4–5 times, cartões, pênaltis, PDF e relatório.`;
     } else if (a.proAtivo) {
-      lead.textContent = "Sua conta já está com o Rei da Pelada Pro ativo. Aproveite os recursos do organizador.";
+      lead.textContent = "Sua conta já está com o Pelada Oficial Pro ativo. Aproveite os recursos do organizador.";
     } else {
       lead.textContent =
         "Recebemos o pagamento. Em instantes o Pro libera nesta conta — se ainda não aparecer, entre de novo.";

@@ -1,4 +1,4 @@
-/* Rei da Pelada — mobile first */
+/* Pelada Oficial — mobile first */
 
 :root {
   --verde-campo: #0b3d2e;
@@ -727,7 +727,7 @@ html[data-theme="dark"] .config-seg-btn.ativa {
   margin-top: 0;
 }
 
-/* Checkout Rei da Pelada Pro — painel claro (títulos legíveis no mobile) */
+/* Checkout Pelada Oficial Pro — painel claro (títulos legíveis no mobile) */
 .plano-shell {
   margin-top: 10px;
   padding: 18px 16px 20px;

@@ -1,5 +1,5 @@
 /**
- * Rei da Pelada — telas no celular
+ * Pelada Oficial — telas no celular
  *
  * - Estrelas 1 a 10
  * - Goleiros fixos (emprestáveis entre times)
@@ -56,7 +56,7 @@ function mostrarTela(id) {
     "tela-auth": "Entre para salvar sua pelada",
     "tela-inicio": "Controle da pelada no celular",
     "tela-configuracoes": "Configurações",
-    "tela-planos": "Rei da Pelada Pro",
+    "tela-planos": "Pelada Oficial Pro",
     "tela-pagamento-ok": "Pagamento confirmado",
     "tela-pagamento-falhou": "Pagamento",
     "tela-relatorio-mensal": "Relatório do mês",
@@ -3197,7 +3197,7 @@ async function registrarEventoAoVivo(tipo) {
   if (
     (tipo === "CARTAO_AMARELO" || tipo === "CARTAO_VERMELHO") &&
     typeof PlanoApp !== "undefined" &&
-    !PlanoApp.exigirPro("Cartão amarelo e vermelho fazem parte do Rei da Pelada Pro. Faça o upgrade para liberar.")
+    !PlanoApp.exigirPro("Cartão amarelo e vermelho fazem parte do Pelada Oficial Pro. Faça o upgrade para liberar.")
   ) {
     return;
   }
@@ -4980,7 +4980,7 @@ function exigirQtdTimesPro(qtd) {
   const n = Number(qtd) || 2;
   if (n <= 3) return true;
   if (typeof PlanoApp === "undefined") return true;
-  return PlanoApp.exigirPro("4 e 5 times fazem parte do Rei da Pelada Pro. Faça o upgrade para liberar.");
+  return PlanoApp.exigirPro("4 e 5 times fazem parte do Pelada Oficial Pro. Faça o upgrade para liberar.");
 }
 
 async function comecarPelada() {

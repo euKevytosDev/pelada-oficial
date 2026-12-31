@@ -23,7 +23,7 @@ test("compartilhar: monta wa.me da súmula geral com o link", () => {
   const c = appShare();
   c.__resumo = RESUMO;
   const texto = rodar(c, "CompartilharSumula.mensagemGeral(__resumo, 'https://exemplo/sumula.html?token=abc')");
-  assert.match(texto, /🏆 Terça — Rei da Pelada/);
+  assert.match(texto, /🏆 Terça — Pelada Oficial/);
   assert.match(texto, /👑 Campeão: Azul/);
   assert.match(texto, /⚽ Artilheiro: Ana/);
   assert.match(texto, /🎯 Garçom: Bia/);
@@ -59,7 +59,7 @@ test("compartilhar: resumo curto leva o link e o Play", () => {
   const c = appShare();
   c.__resumo = RESUMO;
   const texto = rodar(c, "CompartilharSumula.mensagemCurta(__resumo, 'https://exemplo/sumula.html?token=abc')");
-  assert.match(texto, /⚽ Terça saiu no Rei da Pelada!/);
+  assert.match(texto, /⚽ Terça saiu no Pelada Oficial!/);
   assert.match(texto, /Confira o placar e monte seu Story:/);
   assert.match(texto, /https:\/\/exemplo\/sumula.html\?token=abc/);
   assert.match(texto, /App Android:/);

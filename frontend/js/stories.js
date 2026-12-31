@@ -7,7 +7,7 @@ const StoriesPelada = (() => {
   const ALTURA = 1920;
   const LARGURA_H = 1920;
   const ALTURA_H = 1080;
-  const MARCA = "Rei da Pelada - Sorteio/Stats";
+  const MARCA = "Pelada Oficial";
   const TOPO = 128;
   const BASE_MARCA = 1736;
   const PREMIOS_Y = 1488;

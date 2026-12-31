@@ -187,7 +187,7 @@ const SumulaPublica = (() => {
         <p class="sp-kicker">Súmula pública</p>
         <h2>${escapar(m.titulo)}</h2>
         <p>${escapar(m.texto)}</p>
-        <a class="sp-cta" href="${APP_WEB}">Abrir o Rei da Pelada</a>
+        <a class="sp-cta" href="${APP_WEB}">Abrir o Pelada Oficial</a>
       </section>`;
   }
 
@@ -261,14 +261,14 @@ const SumulaPublica = (() => {
       <section class="sp-bloco sp-bloqueio" id="sp-bloqueio">
         <div class="sp-app-cabeca">
           <div class="sp-app-linha">
-            <img class="sp-app-icone" src="icone-app.png" width="72" height="72" alt="Ícone do Rei da Pelada" />
+            <img class="sp-app-icone" src="icone-app.png" width="72" height="72" alt="Ícone do Pelada Oficial" />
             <div>
               <p class="sp-app-selo">Google Play</p>
               <h3>No app fica completo</h3>
-              <p class="sp-app-nome">Rei da Pelada</p>
+              <p class="sp-app-nome">Pelada Oficial</p>
             </div>
           </div>
-          <p class="sp-ajuda">A leitura desta súmula e o Story simples continuam livres. Histórico, estatísticas, favoritos e gestão da pelada abrem no Rei da Pelada.</p>
+          <p class="sp-ajuda">A leitura desta súmula e o Story simples continuam livres. Histórico, estatísticas, favoritos e gestão da pelada abrem no Pelada Oficial.</p>
         </div>
         <div class="sp-bloqueios">
           ${BLOQUEIOS.map(
@@ -323,7 +323,7 @@ const SumulaPublica = (() => {
       </section>
       ${htmlBloqueioSuave()}
       <section class="sp-bloco sp-acoes">
-        <a class="sp-cta" href="${APP_PLAY}" rel="noopener">Baixar o app Rei da Pelada</a>
+        <a class="sp-cta" href="${APP_PLAY}" rel="noopener">Baixar o app Pelada Oficial</a>
         <a class="sp-cta sp-cta-sec" href="${APP_WEB}">Abrir no navegador</a>
         ${pdfBtn}
       </section>

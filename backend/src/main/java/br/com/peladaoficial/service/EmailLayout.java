@@ -16,7 +16,7 @@ public final class EmailLayout {
                         <table role="presentation" width="100%%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e4ddd0;">
                           <tr>
                             <td style="background:#0b3d2e;padding:22px 24px;color:#ffffff;">
-                              <div style="font-size:13px;letter-spacing:.08em;text-transform:uppercase;opacity:.8;">Rei da Pelada</div>
+                              <div style="font-size:13px;letter-spacing:.08em;text-transform:uppercase;opacity:.8;">Pelada Oficial</div>
                               <div style="font-size:24px;font-weight:700;margin-top:4px;">%s</div>
                             </td>
                           </tr>

@@ -184,7 +184,7 @@ const CompartilharSumula = (() => {
 
   function mensagemGeral(resumo, url, token) {
     const nome = String(resumo?.pelada?.nome || "Pelada").trim() || "Pelada";
-    const linhas = [`🏆 ${nome} — Rei da Pelada`, ""];
+    const linhas = [`🏆 ${nome} — Pelada Oficial`, ""];
     destaquesDoResumo(resumo).forEach((d) => {
       linhas.push(`${emojiDestaque(d.id)} ${rotuloDestaque(d)}: ${d.nome}`);
     });
@@ -198,7 +198,7 @@ const CompartilharSumula = (() => {
 
   function mensagemCurta(resumo, url) {
     const nome = String(resumo?.pelada?.nome || "Pelada").trim() || "Pelada";
-    const linhas = [`⚽ ${nome} saiu no Rei da Pelada!`, "Confira o placar e monte seu Story:"];
+    const linhas = [`⚽ ${nome} saiu no Pelada Oficial!`, "Confira o placar e monte seu Story:"];
     if (url) linhas.push(url);
     linhas.push("", `App Android: ${APP_PLAY}`);
     return linhas.join("\n");

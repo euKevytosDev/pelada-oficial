@@ -1,4 +1,4 @@
-# Play Billing — Rei da Pelada Pro
+# Play Billing — Pelada Oficial Pro
 
 Assinatura nativa no Android (`com.rkds.reidapelada`).
 

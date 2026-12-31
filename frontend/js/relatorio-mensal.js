@@ -1,5 +1,5 @@
 /**
- * Relatório da pelada (Rei da Pelada Pro) — mês, ano ou período.
+ * Relatório da pelada (Pelada Oficial Pro) — mês, ano ou período.
  * Vitória = jogador no time que fechou em 1º na tabela da pelada.
  */
 function mesesRelatorioOpcoes() {
@@ -176,7 +176,7 @@ function renderRelatorioMensal(rel) {
     <article class="rel-folha rel-folha--${modo}" data-modo="${modo}">
       <header class="rel-cabeca">
         <div>
-          <p class="rel-marca">Rei da Pelada</p>
+          <p class="rel-marca">Pelada Oficial</p>
           <h2>${escHtmlRel(rel.titulo || "Relatório")}</h2>
           ${rel.subtitulo ? `<p class="rel-sub">${escHtmlRel(rel.subtitulo)}</p>` : ""}
         </div>
@@ -225,7 +225,7 @@ function renderRelatorioMensal(rel) {
         <h3>Peladas</h3>
         ${corpoRel(peladasItens, "Nenhuma pelada neste período.", 2, false)}
       </section>
-      <footer class="rel-rodape">Gerado por Rei da Pelada · campeão = 1º da tabela · goleiro = menos vazado do dia</footer>
+      <footer class="rel-rodape">Gerado por Pelada Oficial · campeão = 1º da tabela · goleiro = menos vazado do dia</footer>
     </article>
   `;
 }
@@ -242,7 +242,7 @@ function escHtmlRel(s) {
 }
 
 async function abrirRelatorioMensal() {
-  if (typeof PlanoApp !== "undefined" && !PlanoApp.exigirPro("O relatório do mês faz parte do Rei da Pelada Pro. Faça o upgrade para liberar.")) {
+  if (typeof PlanoApp !== "undefined" && !PlanoApp.exigirPro("O relatório do mês faz parte do Pelada Oficial Pro. Faça o upgrade para liberar.")) {
     return;
   }
   estado.telaAntesRelatorio = document.querySelector(".tela.ativa")?.id || "tela-inicio";

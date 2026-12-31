@@ -79,7 +79,7 @@ test("súmula pública: HTML mostra placar, rodadas e destaques", () => {
   assert.match(html, /Craque/);
   assert.match(html, /Garçom/);
   assert.match(html, /Luva de Ouro/);
-  assert.match(html, /Baixar o app Rei da Pelada/);
+  assert.match(html, /Baixar o app Pelada Oficial/);
   assert.equal(html.includes("dono@teste.app"), false);
   assert.equal(html.includes("sp-pdf"), false);
 });
@@ -253,7 +253,7 @@ test("súmula pública: bloqueio suave aponta o Google Play e mantém leitura e 
   assert.match(html, /Gestão de pelada/);
   assert.match(html, /Abrir no Google Play/);
   assert.match(html, /icone-app\.png/);
-  assert.match(html, /Ícone do Rei da Pelada/);
+  assert.match(html, /Ícone do Pelada Oficial/);
   assert.match(html, /play\.google\.com\/store\/apps\/details\?id=com\.rkds\.reidapelada/);
   assert.equal((html.match(/Abrir no Google Play/g) || []).length, 1);
   assert.match(html, /Placar/);

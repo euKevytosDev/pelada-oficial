@@ -1,4 +1,4 @@
-# Regras de R8 do Rei da Pelada (build release).
+# Regras de R8 do Pelada Oficial (build release).
 #
 # O JavaScript do app (login, localStorage, fila de envio, retomada) fica em
 # assets/public e nao passa pelo R8. O que pode quebrar e a ponte JS -> Java.

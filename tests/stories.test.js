@@ -31,7 +31,7 @@ test("stories: lê campeão, artilheiro, garçom e goleiro da súmula", () => {
   assert.equal(d.detalheArtilheiro, "4 gols");
   assert.equal(d.detalheGarcom, "3 assistências");
   assert.equal(d.detalheGoleiro, "2 sofridos");
-  assert.equal(rodar(c, "StoriesPelada.MARCA"), "Rei da Pelada - Sorteio/Stats");
+  assert.equal(rodar(c, "StoriesPelada.MARCA"), "Pelada Oficial");
 });
 
 test("stories: foto larga vira layout horizontal", () => {

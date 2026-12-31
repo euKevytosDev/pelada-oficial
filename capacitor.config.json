@@ -1,6 +1,6 @@
 {
   "appId": "br.com.peladaoficial.app",
-  "appName": "Rei da Pelada",
+  "appName": "Pelada Oficial",
   "webDir": "frontend",
   "server": {
     "androidScheme": "https"

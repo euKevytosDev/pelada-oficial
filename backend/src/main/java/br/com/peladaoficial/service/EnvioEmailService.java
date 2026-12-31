@@ -34,7 +34,7 @@ public class EnvioEmailService {
 
     public EnvioEmailService(
             @Value("${app.email.resend-api-key:}") String apiKey,
-            @Value("${app.email.from:Rei da Pelada <nao-responda@mail.raiankevin.com.br>}") String remetente,
+            @Value("${app.email.from:Pelada Oficial <nao-responda@mail.raiankevin.com.br>}") String remetente,
             @Value("${app.email.capturar:false}") boolean capturar) {
         this.apiKey = apiKey == null ? "" : apiKey.trim();
         this.remetente = remetente;

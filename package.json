@@ -2,7 +2,7 @@
   "name": "pelada-oficial",
   "version": "1.0.0",
   "private": true,
-  "description": "Rei da Pelada — app Android (Capacitor) + site",
+  "description": "Pelada Oficial — app Android (Capacitor) + site",
   "scripts": {
     "test": "node --test tests/",
     "cap:sync": "npx cap sync",

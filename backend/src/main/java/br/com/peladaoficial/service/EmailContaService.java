@@ -52,13 +52,13 @@ public class EmailContaService {
         String html = EmailLayout.pagina(
                 "Conta criada",
                 "<p>Olá, " + EmailLayout.escapar(nome) + ".</p>"
-                        + "<p>Sua conta no Rei da Pelada está pronta. Dá para montar o elenco, sortear os times e acompanhar o placar no celular.</p>"
+                        + "<p>Sua conta no app Pelada Oficial está pronta. Dá para montar o elenco, sortear os times e acompanhar o placar no celular.</p>"
                         + "<p>O jogo continua grátis com até 3 times. O Pro libera 4 e 5 times, cartões, pênaltis, PDF da súmula e o relatório do mês.</p>"
-                        + EmailLayout.botao(frontUrl, "Abrir o Rei da Pelada"),
+                        + EmailLayout.botao(frontUrl, "Abrir o Pelada Oficial"),
                 rodapePadrao()
         );
-        String texto = "Olá, " + nome + ".\n\nSua conta no Rei da Pelada está pronta.\n" + frontUrl;
-        envio.enviar(usuario.getEmail(), "Bem-vindo ao Rei da Pelada", html, texto);
+        String texto = "Olá, " + nome + ".\n\nSua conta no app Pelada Oficial está pronta.\n" + frontUrl;
+        envio.enviar(usuario.getEmail(), "Bem-vindo ao Pelada Oficial", html, texto);
     }
 
     public void recuperarSenha(Usuario usuario, String token) {
@@ -74,7 +74,7 @@ public class EmailContaService {
         );
         String texto = "Para criar uma senha nova, abra este link (vale 1 hora):\n" + link
                 + "\n\nSe você não pediu isso, ignore este e-mail.";
-        envio.enviar(usuario.getEmail(), "Redefinir senha — Rei da Pelada", html, texto);
+        envio.enviar(usuario.getEmail(), "Redefinir senha — Pelada Oficial", html, texto);
     }
 
     public void contaGoogle(Usuario usuario) {
@@ -83,11 +83,11 @@ public class EmailContaService {
                 "Entrar com Google",
                 "<p>Olá, " + EmailLayout.escapar(primeiroNome(usuario)) + ".</p>"
                         + "<p>Esta conta entra com o Google. Não há senha para redefinir.</p>"
-                        + "<p>Abra o Rei da Pelada e toque em entrar com Google, usando o mesmo e-mail.</p>"
-                        + EmailLayout.botao(frontUrl, "Abrir o Rei da Pelada"),
+                        + "<p>Abra o Pelada Oficial e toque em entrar com Google, usando o mesmo e-mail.</p>"
+                        + EmailLayout.botao(frontUrl, "Abrir o Pelada Oficial"),
                 rodapePadrao()
         );
-        envio.enviar(usuario.getEmail(), "Sua conta entra com Google — Rei da Pelada", html,
+        envio.enviar(usuario.getEmail(), "Sua conta entra com Google — Pelada Oficial", html,
                 "Esta conta entra com o Google. Abra o app e use o mesmo e-mail:\n" + frontUrl);
     }
 
@@ -96,13 +96,13 @@ public class EmailContaService {
         String html = EmailLayout.pagina(
                 "Senha atualizada",
                 "<p>Olá, " + EmailLayout.escapar(primeiroNome(usuario)) + ".</p>"
-                        + "<p>A senha da sua conta no Rei da Pelada foi alterada agora.</p>"
+                        + "<p>A senha da sua conta no app Pelada Oficial foi alterada agora.</p>"
                         + "<p>Se não foi você, use Esqueci minha senha no app e fale com o suporte.</p>"
-                        + EmailLayout.botao(frontUrl, "Abrir o Rei da Pelada"),
+                        + EmailLayout.botao(frontUrl, "Abrir o Pelada Oficial"),
                 rodapePadrao()
         );
-        envio.enviar(usuario.getEmail(), "Senha atualizada — Rei da Pelada", html,
-                "A senha da sua conta no Rei da Pelada foi alterada.\nSe não foi você, redefina a senha no app.");
+        envio.enviar(usuario.getEmail(), "Senha atualizada — Pelada Oficial", html,
+                "A senha da sua conta no app Pelada Oficial foi alterada.\nSe não foi você, redefina a senha no app.");
     }
 
     public void proAtivado(Usuario usuario) {
@@ -112,13 +112,13 @@ public class EmailContaService {
         String html = EmailLayout.pagina(
                 "Pro ativado",
                 "<p>Olá, " + EmailLayout.escapar(primeiroNome(usuario)) + ".</p>"
-                        + "<p>O Rei da Pelada Pro está ativo nesta conta." + EmailLayout.escapar(prazo) + "</p>"
+                        + "<p>O Pelada Oficial Pro está ativo nesta conta." + EmailLayout.escapar(prazo) + "</p>"
                         + "<p>Já dá para usar 4 e 5 times, cartões, pênaltis, PDF da súmula com fotos e o relatório do mês.</p>"
-                        + EmailLayout.botao(frontUrl, "Abrir o Rei da Pelada"),
+                        + EmailLayout.botao(frontUrl, "Abrir o Pelada Oficial"),
                 rodapePadrao()
         );
-        envio.enviar(usuario.getEmail(), "Rei da Pelada Pro ativado", html,
-                "O Rei da Pelada Pro está ativo nesta conta." + prazo);
+        envio.enviar(usuario.getEmail(), "Pelada Oficial Pro ativado", html,
+                "O Pelada Oficial Pro está ativo nesta conta." + prazo);
     }
 
     public void trialAcabando(Usuario usuario) {
@@ -127,13 +127,13 @@ public class EmailContaService {
         String html = EmailLayout.pagina(
                 "Seu teste Pro termina em breve",
                 "<p>Olá, " + EmailLayout.escapar(primeiroNome(usuario)) + ".</p>"
-                        + "<p>O teste do Rei da Pelada Pro termina em " + EmailLayout.escapar(ate) + ".</p>"
+                        + "<p>O teste do Pelada Oficial Pro termina em " + EmailLayout.escapar(ate) + ".</p>"
                         + "<p>Depois disso a pelada continua no plano grátis: até 3 times, placar, gol e súmula na tela. O kit completo fica no Pro, a partir de R$ 39,90 por mês.</p>"
                         + EmailLayout.botao(frontUrl, "Ver planos"),
                 rodapePadrao()
         );
         envio.enviar(usuario.getEmail(), "Seu teste Pro termina em " + ate, html,
-                "O teste do Rei da Pelada Pro termina em " + ate + ". Planos: " + frontUrl);
+                "O teste do Pelada Oficial Pro termina em " + ate + ". Planos: " + frontUrl);
     }
 
     @Transactional
@@ -155,13 +155,13 @@ public class EmailContaService {
                         + "<p><strong>" + EmailLayout.escapar(status) + "</strong></p>"
                         + "<p>" + EmailLayout.escapar(peladas) + "</p>"
                         + blocoBeneficios(usuario)
-                        + EmailLayout.botao(frontUrl, "Abrir o Rei da Pelada"),
+                        + EmailLayout.botao(frontUrl, "Abrir o Pelada Oficial"),
                 "Você recebe este resumo uma vez por semana. "
                         + "<a href=\"" + EmailLayout.escapar(desc) + "\" style=\"color:#0b3d2e;\">Parar o resumo semanal</a>."
                         + "<br>" + rodapePadrao()
         );
         String texto = status + "\n" + peladas + "\n" + frontUrl + "\nParar o resumo: " + desc;
-        envio.enviar(usuario.getEmail(), "Seu plano no Rei da Pelada", html, texto);
+        envio.enviar(usuario.getEmail(), "Seu plano no Pelada Oficial", html, texto);
         usuario.setUltimoEmailSemanalEm(agora);
         usuarioRepository.save(usuario);
     }
@@ -183,14 +183,14 @@ public class EmailContaService {
 
     private String textoPlano(Usuario usuario) {
         if ("CORTESIA".equalsIgnoreCase(nvl(usuario.getPagamentoOrigem()))) {
-            return "Rei da Pelada Pro ativo nesta conta.";
+            return "Pelada Oficial Pro ativo nesta conta.";
         }
         if (proAtivo(usuario)) {
             String ate = textoExpira(usuario);
             if ("TRIAL".equalsIgnoreCase(nvl(usuario.getPagamentoOrigem()))) {
                 return ate.isBlank() ? "Teste Pro ativo." : "Teste Pro ativo até " + ate + ".";
             }
-            return ate.isBlank() ? "Rei da Pelada Pro ativo." : "Rei da Pelada Pro ativo até " + ate + ".";
+            return ate.isBlank() ? "Pelada Oficial Pro ativo." : "Pelada Oficial Pro ativo até " + ate + ".";
         }
         return "Plano grátis ativo.";
     }
@@ -233,6 +233,6 @@ public class EmailContaService {
     }
 
     private static String rodapePadrao() {
-        return "Rei da Pelada · e-mail automático, não responda esta mensagem.";
+        return "Pelada Oficial · e-mail automático, não responda esta mensagem.";
     }
 }

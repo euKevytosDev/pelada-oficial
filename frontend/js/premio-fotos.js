@@ -128,11 +128,12 @@ const FotosPremios = (() => {
   }
 
   async function albumReiDaPelada(media) {
-    const achar = (lista) => (lista?.albums || []).find((a) => a.name === "Rei da Pelada");
+    const nomes = ["Pelada Oficial", "Rei da Pelada"];
+    const achar = (lista) => (lista?.albums || []).find((a) => nomes.includes(a.name));
     let achou = achar(await media.getAlbums());
     if (achou?.identifier) return achou.identifier;
     try {
-      await media.createAlbum({ name: "Rei da Pelada" });
+      await media.createAlbum({ name: "Pelada Oficial" });
     } catch (_) {
       // a pasta já pode existir
     }
@@ -140,7 +141,7 @@ const FotosPremios = (() => {
     if (achou?.identifier) return achou.identifier;
     if (media.getAlbumsPath) {
       const caminho = await media.getAlbumsPath();
-      if (caminho?.path) return `${String(caminho.path).replace(/\/$/, "")}/Rei da Pelada`;
+      if (caminho?.path) return `${String(caminho.path).replace(/\/$/, "")}/Pelada Oficial`;
     }
     return null;
   }
@@ -260,7 +261,7 @@ const FotosPremios = (() => {
       const btn = e.target.closest("[data-foto-acao]");
       if (!btn) return;
       if (!temPro()) {
-        PlanoApp.exigirPro("Fotos nos destaques do PDF fazem parte do Rei da Pelada Pro.");
+        PlanoApp.exigirPro("Fotos nos destaques do PDF fazem parte do Pelada Oficial Pro.");
         return;
       }
       const key = btn.dataset.fotoKey;

@@ -101,7 +101,7 @@ const PenaltisApp = (() => {
   function abrir(resumo) {
     if (
       typeof PlanoApp !== "undefined" &&
-      !PlanoApp.exigirPro("Desempate nos pênaltis faz parte do Rei da Pelada Pro. Faça o upgrade para liberar.")
+      !PlanoApp.exigirPro("Desempate nos pênaltis faz parte do Pelada Oficial Pro. Faça o upgrade para liberar.")
     ) {
       return;
     }
@@ -606,7 +606,7 @@ const PenaltisApp = (() => {
       }
       if (
         typeof PlanoApp !== "undefined" &&
-        !PlanoApp.exigirPro("Desempate nos pênaltis faz parte do Rei da Pelada Pro. Faça o upgrade para liberar.")
+        !PlanoApp.exigirPro("Desempate nos pênaltis faz parte do Pelada Oficial Pro. Faça o upgrade para liberar.")
       ) {
         return;
       }
