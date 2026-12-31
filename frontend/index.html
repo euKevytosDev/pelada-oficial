@@ -25,7 +25,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="css/estilo.css?v=20261230m" />
+  <link rel="stylesheet" href="css/estilo.css?v=20261231a" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -122,6 +122,17 @@
             </span>
           </label>
           <button type="submit" class="btn btn-principal">Entrar</button>
+          <button type="button" class="btn-link-auth" id="btn-esqueci-senha">Esqueci minha senha</button>
+        </form>
+
+        <form id="form-esqueci" class="card-form oculto">
+          <p class="auth-ajuda">Informe o e-mail da conta. Se ela existir, enviamos o link para criar uma senha nova.</p>
+          <label>
+            E-mail
+            <input type="email" id="esqueci-email" placeholder="voce@email.com" required autocomplete="email" />
+          </label>
+          <button type="submit" class="btn btn-principal">Enviar link</button>
+          <button type="button" class="btn-link-auth" id="btn-voltar-login">Voltar ao login</button>
         </form>
 
         <form id="form-cadastro" class="card-form oculto">
@@ -257,6 +268,21 @@
         <div class="card-form config-bloco" id="cfg-conta-bloco">
           <h3 class="config-titulo">Conta</h3>
           <p class="cfg-conta-linha" id="cfg-conta-email">—</p>
+          <label class="cfg-check">
+            <input type="checkbox" id="cfg-emails-semanais" checked />
+            Receber o resumo semanal do plano
+          </label>
+          <div id="cfg-senha-bloco">
+            <label id="cfg-senha-atual-wrap">
+              Senha atual
+              <input type="password" id="cfg-senha-atual" autocomplete="current-password" />
+            </label>
+            <label>
+              Senha nova
+              <input type="password" id="cfg-senha-nova" minlength="6" autocomplete="new-password" placeholder="mínimo 6 caracteres" />
+            </label>
+            <button type="button" class="btn btn-secundario btn-block" id="cfg-salvar-senha">Salvar senha</button>
+          </div>
           <a class="btn btn-secundario btn-block" href="privacidade.html">Política de privacidade</a>
           <button type="button" class="btn btn-perigo btn-block" id="cfg-sair">Sair da conta</button>
         </div>
@@ -793,10 +819,10 @@
   </div>
 
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="js/api.js?v=20261230a"></script>
-  <script src="js/config.js?v=20261028g"></script>
+  <script src="js/api.js?v=20261231a"></script>
+  <script src="js/config.js?v=20261231a"></script>
   <script src="js/play-billing.js?v=20260915d"></script>
-  <script src="js/plano.js?v=20260915j"></script>
+  <script src="js/plano.js?v=20261231a"></script>
   <script src="js/local-jogo.js?v=20261229g"></script>
   <script src="js/premio-fotos.js?v=20261013a"></script>
   <script src="js/pdf-download.js?v=20261028f"></script>
@@ -807,7 +833,7 @@
   <script src="js/sumula-manual.js?v=20261019a"></script>
   <script src="js/penaltis.js?v=20261006b"></script>
   <script src="js/celebracao.js?v=20261203b"></script>
-  <script src="js/app.js?v=20261230a"></script>
+  <script src="js/app.js?v=20261231a"></script>
 </body>
 
 </html>

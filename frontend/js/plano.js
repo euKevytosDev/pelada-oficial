@@ -269,6 +269,8 @@ const PlanoApp = (() => {
         id: me.id || atual.id,
         nome: me.nome || atual.nome,
         email: me.email || atual.email,
+        temSenha: me.temSenha,
+        emailsSemanais: me.emailsSemanais,
         assinatura: me.assinatura || atual.assinatura,
       });
       pintar();

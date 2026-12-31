@@ -81,6 +81,10 @@ const ConfigApp = (() => {
       emailEl.textContent = usuario ? `${usuario.nome} · ${usuario.email || ""}` : "Entre na conta para salvar peladas na nuvem.";
     }
     if (blocoConta) blocoConta.classList.toggle("oculto", !usuario);
+    const chkSemanal = document.getElementById("cfg-emails-semanais");
+    if (chkSemanal) chkSemanal.checked = usuario ? usuario.emailsSemanais !== false : true;
+    const senhaAtualWrap = document.getElementById("cfg-senha-atual-wrap");
+    if (senhaAtualWrap) senhaAtualWrap.classList.toggle("oculto", usuario ? usuario.temSenha === false : false);
     const histBtn = document.getElementById("cfg-historico");
     if (histBtn) histBtn.classList.toggle("oculto", !usuario);
     if (typeof PlanoApp !== "undefined") PlanoApp.pintar();

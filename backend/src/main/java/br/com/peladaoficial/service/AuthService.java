@@ -25,17 +25,20 @@ public class AuthService {
     private final JwtService jwtService;
     private final GoogleTokenVerifier googleTokenVerifier;
     private final AssinaturaService assinaturaService;
+    private final EmailContaService emailContaService;
 
     public AuthService(UsuarioRepository usuarioRepository,
                        PasswordEncoder passwordEncoder,
                        JwtService jwtService,
                        GoogleTokenVerifier googleTokenVerifier,
-                       AssinaturaService assinaturaService) {
+                       AssinaturaService assinaturaService,
+                       EmailContaService emailContaService) {
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.googleTokenVerifier = googleTokenVerifier;
         this.assinaturaService = assinaturaService;
+        this.emailContaService = emailContaService;
     }
 
     @Transactional
@@ -51,6 +54,7 @@ public class AuthService {
                 passwordEncoder.encode(request.getSenha())
         );
         usuarioRepository.save(usuario);
+        emailContaService.boasVindas(usuario);
         return respostaAuth(usuario);
     }
 
@@ -78,6 +82,7 @@ public class AuthService {
         String nome = nomeDoPayload(payload);
 
         Usuario usuario = usuarioRepository.findByGoogleId(googleId).orElse(null);
+        boolean contaNova = false;
         if (usuario == null) {
             usuario = usuarioRepository.findByEmailIgnoreCase(email).orElse(null);
             if (usuario != null) {
@@ -88,8 +93,12 @@ public class AuthService {
             } else {
                 usuario = new Usuario(email, nome, null);
                 usuario.setGoogleId(googleId);
+                contaNova = true;
             }
             usuarioRepository.save(usuario);
+            if (contaNova) {
+                emailContaService.boasVindas(usuario);
+            }
         }
 
         return respostaAuth(usuario);

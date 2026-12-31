@@ -531,6 +531,12 @@ const AuthAPI = {
   cadastro: (dados) => api("/auth/cadastro", { method: "POST", body: JSON.stringify(dados), retry: false }),
   login: (dados) => api("/auth/login", { method: "POST", body: JSON.stringify(dados), retry: false }),
   google: (dados) => api("/auth/google", { method: "POST", body: JSON.stringify(dados), retry: false }),
+  esqueciSenha: (dados) => api("/auth/esqueci-senha", { method: "POST", body: JSON.stringify(dados), retry: false }),
+  tokenRedefinicao: (token) => api(`/auth/redefinir-senha?token=${encodeURIComponent(token)}`, { retry: false }),
+  redefinirSenha: (dados) => api("/auth/redefinir-senha", { method: "POST", body: JSON.stringify(dados), retry: false }),
+  alterarSenha: (dados) => api("/me/senha", { method: "POST", body: JSON.stringify(dados), retry: false }),
+  emailPrefs: (dados) => api("/me/email-prefs", { method: "POST", body: JSON.stringify(dados), retry: false }),
+  me: () => api("/me"),
 };
 
 const PeladaAPI = {

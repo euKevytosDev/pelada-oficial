@@ -53,6 +53,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/assinatura/webhook").permitAll()
                         .requestMatchers("/api/health", "/health", "/api/debug-auth").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/public/sumulas/**").permitAll()
+                        .requestMatchers("/api/public/email/**").permitAll()
                         .requestMatchers("/h2-console/**").permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .anyRequest().authenticated()

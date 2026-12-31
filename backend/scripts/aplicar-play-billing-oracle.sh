@@ -13,6 +13,7 @@ MP_ENV="$ROOT/mp.env"
 NEON_ENV="$ROOT/neon.env"
 SPRING_ENV="$ROOT/spring.env"
 JWT_ENV="$ROOT/jwt.env"
+EMAIL_ENV="$ROOT/email.env"
 JAR="$ROOT/app.jar"
 NAME=pelada-api
 IMAGE=eclipse-temurin:17-jre-alpine
@@ -79,6 +80,7 @@ fi
 
 ENV_ARGS=(--env-file "$SPRING_ENV" --env-file "$PLAY_ENV" --env-file "$JWT_ENV")
 [[ -f "$MP_ENV" ]] && ENV_ARGS+=(--env-file "$MP_ENV")
+[[ -f "$EMAIL_ENV" ]] && ENV_ARGS+=(--env-file "$EMAIL_ENV")
 
 VOLUME_ARGS=(-v "$JAR:/app.jar:ro")
 [[ -f "$JSON" ]] && VOLUME_ARGS+=(-v "$ROOT/secrets:/secrets:ro")

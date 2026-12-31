@@ -55,6 +55,18 @@ public class Usuario {
     @Column(length = 80)
     private String mpPreapprovalId;
 
+    @Column(name = "emails_semanais", nullable = false)
+    private boolean emailsSemanais = true;
+
+    @Column(name = "token_descadastro", unique = true, length = 64)
+    private String tokenDescadastro;
+
+    @Column(name = "ultimo_email_semanal_em")
+    private LocalDateTime ultimoEmailSemanalEm;
+
+    @Column(name = "ultimo_aviso_trial_em")
+    private LocalDateTime ultimoAvisoTrialEm;
+
     public Usuario(String email, String nome, String senhaHash) {
         this.email = email;
         this.nome = nome;

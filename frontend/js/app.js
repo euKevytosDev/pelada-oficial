@@ -4591,7 +4591,42 @@ document.querySelectorAll(".auth-tab").forEach((tab) => {
     const modo = tab.dataset.auth;
     document.getElementById("form-login").classList.toggle("oculto", modo !== "login");
     document.getElementById("form-cadastro").classList.toggle("oculto", modo !== "cadastro");
+    document.getElementById("form-esqueci")?.classList.add("oculto");
+    document.querySelector(".auth-tabs")?.classList.remove("oculto");
+    document.getElementById("google-login-wrap")?.classList.remove("oculto");
+    document.querySelector(".auth-divisor")?.classList.remove("oculto");
   });
+});
+
+function mostrarEsqueciSenha(abrir) {
+  document.getElementById("form-login").classList.toggle("oculto", !!abrir);
+  document.getElementById("form-cadastro").classList.add("oculto");
+  document.getElementById("form-esqueci")?.classList.toggle("oculto", !abrir);
+  document.querySelector(".auth-tabs")?.classList.toggle("oculto", !!abrir);
+  document.getElementById("google-login-wrap")?.classList.toggle("oculto", !!abrir);
+  document.querySelector(".auth-divisor")?.classList.toggle("oculto", !!abrir);
+  if (abrir) {
+    const emailLogin = document.getElementById("login-email")?.value.trim();
+    const campo = document.getElementById("esqueci-email");
+    if (campo && emailLogin) campo.value = emailLogin;
+  }
+}
+
+document.getElementById("btn-esqueci-senha")?.addEventListener("click", () => mostrarEsqueciSenha(true));
+document.getElementById("btn-voltar-login")?.addEventListener("click", () => mostrarEsqueciSenha(false));
+document.getElementById("form-esqueci")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    await comLoading(async () => {
+      const data = await AuthAPI.esqueciSenha({
+        email: document.getElementById("esqueci-email").value.trim(),
+      });
+      toast(data.message || "Se existir uma conta com esse e-mail, enviamos as instruções.");
+      mostrarEsqueciSenha(false);
+    }, "Enviando...");
+  } catch (err) {
+    toast(err.message);
+  }
 });
 
 document.querySelectorAll(".btn-olho").forEach((btn) => {
@@ -4751,6 +4786,40 @@ async function sairConta() {
 
 document.getElementById("cfg-sair")?.addEventListener("click", (e) => {
   comTrava("sair-conta", e.currentTarget, sairConta).catch((err) => toast(err.message));
+});
+
+document.getElementById("cfg-emails-semanais")?.addEventListener("change", async (e) => {
+  const ligado = !!e.currentTarget.checked;
+  try {
+    const data = await AuthAPI.emailPrefs({ emailsSemanais: ligado });
+    const atual = getUsuario() || {};
+    salvarSessao(getToken(), { ...atual, emailsSemanais: data.emailsSemanais !== false });
+    toast(ligado ? "Resumo semanal ligado" : "Resumo semanal desligado");
+  } catch (err) {
+    e.currentTarget.checked = !ligado;
+    toast(err.message);
+  }
+});
+
+document.getElementById("cfg-salvar-senha")?.addEventListener("click", async () => {
+  const senhaNova = document.getElementById("cfg-senha-nova")?.value || "";
+  const senhaAtual = document.getElementById("cfg-senha-atual")?.value || "";
+  if (senhaNova.length < 6) {
+    toast("A senha nova precisa ter pelo menos 6 caracteres");
+    return;
+  }
+  try {
+    await comLoading(async () => {
+      const data = await AuthAPI.alterarSenha({ senhaAtual, senhaNova });
+      document.getElementById("cfg-senha-atual").value = "";
+      document.getElementById("cfg-senha-nova").value = "";
+      const atual = getUsuario() || {};
+      salvarSessao(getToken(), { ...atual, temSenha: true });
+      toast(data.message || "Senha atualizada.");
+    }, "Salvando senha...");
+  } catch (err) {
+    toast(err.message);
+  }
 });
 
 document.getElementById("btn-escolher-versao")?.addEventListener("click", async (e) => {

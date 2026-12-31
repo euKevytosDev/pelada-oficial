@@ -400,6 +400,37 @@ html[data-theme="dark"] .auth-tab.ativa {
   color: var(--verde-vivo);
 }
 
+.btn-link-auth {
+  border: none;
+  background: none;
+  color: var(--verde-campo);
+  font: inherit;
+  font-weight: 700;
+  padding: 4px 0 0;
+  cursor: pointer;
+  text-align: left;
+}
+
+.auth-ajuda {
+  margin: 0;
+  color: var(--texto);
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+.cfg-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 0.92rem;
+  color: var(--texto);
+}
+
+.cfg-check input {
+  width: auto;
+  margin-top: 3px;
+}
+
 .auth-divisor {
   display: flex;
   align-items: center;

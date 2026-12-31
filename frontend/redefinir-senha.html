@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B3D2E" />
+  <title>Redefinir senha · Rei da Pelada</title>
+  <link rel="icon" type="image/svg+xml" href="soccer-ball-svgrepo-com.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/estilo.css?v=20261231a" />
+  <style>
+    body { margin: 0; min-height: 100vh; background: linear-gradient(180deg, #0b3d2e, #146b4a 42%, #f3efe4 42%); font-family: "DM Sans", sans-serif; color: #10231c; }
+    .rs-app { max-width: 440px; margin: 0 auto; padding: 28px 16px 48px; }
+    .rs-marca { color: #fff; margin-bottom: 18px; }
+    .rs-marca h1 { font-family: "Barlow Condensed", sans-serif; font-size: 2rem; margin: 0; }
+    .rs-marca p { margin: 6px 0 0; opacity: .88; }
+    .rs-ok { color: #0b3d2e; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <main class="rs-app">
+    <div class="rs-marca">
+      <h1>Rei da Pelada</h1>
+      <p>Crie uma senha nova para voltar à sua conta.</p>
+    </div>
+    <section class="card-form" id="rs-carregando">
+      <p>Conferindo o link…</p>
+    </section>
+    <section class="card-form oculto" id="rs-invalido">
+      <p>Este link expirou ou já foi usado. Peça outro em Esqueci minha senha.</p>
+      <a class="btn btn-principal" href="index.html">Voltar ao app</a>
+    </section>
+    <form class="card-form oculto" id="rs-form">
+      <label>
+        Senha nova
+        <input type="password" id="rs-senha" minlength="6" required autocomplete="new-password" placeholder="mínimo 6 caracteres" />
+      </label>
+      <label>
+        Confirmar senha
+        <input type="password" id="rs-senha2" minlength="6" required autocomplete="new-password" />
+      </label>
+      <button type="submit" class="btn btn-principal">Salvar senha</button>
+    </form>
+    <section class="card-form oculto" id="rs-pronto">
+      <p class="rs-ok">Senha atualizada. Entre de novo com a senha nova.</p>
+      <a class="btn btn-principal" href="index.html">Entrar</a>
+    </section>
+  </main>
+  <script src="js/api.js?v=20261231a"></script>
+  <script src="js/redefinir-senha.js?v=20261231a"></script>
+</body>
+</html>

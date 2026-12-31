@@ -12,7 +12,9 @@ import java.util.Optional;
 public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     Optional<Usuario> findByEmailIgnoreCase(String email);
     Optional<Usuario> findByGoogleId(String googleId);
+    Optional<Usuario> findByTokenDescadastro(String tokenDescadastro);
     boolean existsByEmailIgnoreCase(String email);
+    java.util.List<Usuario> findByEmailsSemanaisTrue();
 
     /** SELECT ... FOR UPDATE: serializa gravações do elenco da mesma conta. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

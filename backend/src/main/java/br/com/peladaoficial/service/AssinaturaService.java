@@ -35,6 +35,7 @@ public class AssinaturaService {
     private final UsuarioRepository usuarioRepository;
     private final MercadoPagoClient mercadoPagoClient;
     private final GooglePlayBillingClient googlePlayBillingClient;
+    private final EmailContaService emailContaService;
     private final int trialDias;
     private final String frontUrl;
     private final String webhookUrl;
@@ -44,6 +45,7 @@ public class AssinaturaService {
     public AssinaturaService(UsuarioRepository usuarioRepository,
                              MercadoPagoClient mercadoPagoClient,
                              GooglePlayBillingClient googlePlayBillingClient,
+                             EmailContaService emailContaService,
                              @Value("${app.assinatura.trial-dias:7}") int trialDias,
                              @Value("${app.assinatura.front-url:https://eukevytosdev.github.io/pelada-oficial/}") String frontUrl,
                              @Value("${app.assinatura.webhook-url:}") String webhookUrl,
@@ -52,6 +54,7 @@ public class AssinaturaService {
         this.usuarioRepository = usuarioRepository;
         this.mercadoPagoClient = mercadoPagoClient;
         this.googlePlayBillingClient = googlePlayBillingClient;
+        this.emailContaService = emailContaService;
         this.trialDias = trialDias > 0 ? trialDias : 7;
         this.frontUrl = frontUrl.endsWith("/") ? frontUrl : frontUrl + "/";
         this.webhookUrl = webhookUrl;
@@ -221,11 +224,15 @@ public class AssinaturaService {
         LocalDateTime base = usuario.getPlanoExpiraEm();
         if (base == null || base.isBefore(agora)) base = agora;
 
+        boolean jaEraPro = proAtivo(usuario);
         usuario.setPlano(PLANO_PRO);
         usuario.setPlanoExpiraEm(base.plusDays(35));
         usuario.setPagamentoOrigem("WEB_MP_RECORRENTE");
         usuario.setMpPreapprovalId(preapprovalId.trim());
         usuarioRepository.save(usuario);
+        if (!jaEraPro) {
+            emailContaService.proAtivado(usuario);
+        }
     }
 
     @Transactional
@@ -262,11 +269,15 @@ public class AssinaturaService {
             return toMap(usuario);
         }
 
+        boolean jaEraPro = proAtivo(usuario);
         usuario.setPlano(PLANO_PRO);
         usuario.setPlanoExpiraEm(play.expiraEm());
         usuario.setPagamentoOrigem("PLAY_BILLING");
         usuario.setUltimoPagamentoMp(dedupeKey);
         usuarioRepository.save(usuario);
+        if (!jaEraPro) {
+            emailContaService.proAtivado(usuario);
+        }
         return toMap(usuario);
     }
 
@@ -290,11 +301,15 @@ public class AssinaturaService {
         LocalDateTime agora = LocalDateTime.now();
         LocalDateTime base = usuario.getPlanoExpiraEm();
         if (base == null || base.isBefore(agora)) base = agora;
+        boolean jaEraPro = proAtivo(usuario);
         usuario.setPlano(PLANO_PRO);
         usuario.setPlanoExpiraEm(base.plusDays(plano.dias()));
         usuario.setPagamentoOrigem(origem);
         usuario.setUltimoPagamentoMp(paymentId);
         usuarioRepository.save(usuario);
+        if (!jaEraPro) {
+            emailContaService.proAtivado(usuario);
+        }
     }
 
     private String extrairPlanoId(String ext) {

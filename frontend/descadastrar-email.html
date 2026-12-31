@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0B3D2E" />
+  <title>Resumo semanal · Rei da Pelada</title>
+  <link rel="icon" type="image/svg+xml" href="soccer-ball-svgrepo-com.svg" />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=DM+Sans:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/estilo.css?v=20261231a" />
+  <style>
+    body { margin: 0; min-height: 100vh; background: linear-gradient(180deg, #0b3d2e, #146b4a 42%, #f3efe4 42%); font-family: "DM Sans", sans-serif; color: #10231c; }
+    .rs-app { max-width: 440px; margin: 0 auto; padding: 28px 16px 48px; }
+    .rs-marca { color: #fff; margin-bottom: 18px; }
+    .rs-marca h1 { font-family: "Barlow Condensed", sans-serif; font-size: 2rem; margin: 0; }
+  </style>
+</head>
+<body>
+  <main class="rs-app">
+    <div class="rs-marca">
+      <h1>Rei da Pelada</h1>
+    </div>
+    <section class="card-form" id="ds-caixa">
+      <p id="ds-texto">Conferindo o link…</p>
+      <button type="button" class="btn btn-principal oculto" id="ds-btn">Parar o resumo semanal</button>
+      <a class="btn btn-secundario" href="index.html">Voltar ao app</a>
+    </section>
+  </main>
+  <script>
+    const API = ["localhost", "127.0.0.1"].includes(location.hostname)
+      ? "http://localhost:8080/api"
+      : "https://147.15.38.121.sslip.io/api";
+    const token = new URLSearchParams(location.search).get("token") || "";
+    const texto = document.getElementById("ds-texto");
+    const btn = document.getElementById("ds-btn");
+
+    async function iniciar() {
+      if (!token) {
+        texto.textContent = "Este link não é mais válido.";
+        return;
+      }
+      try {
+        const r = await fetch(API + "/public/email/descadastrar?token=" + encodeURIComponent(token));
+        const data = await r.json();
+        if (!data.ok) {
+          texto.textContent = data.message || "Este link não é mais válido.";
+          return;
+        }
+        if (!data.emailsSemanais) {
+          texto.textContent = "O resumo semanal já está desligado nesta conta.";
+          return;
+        }
+        texto.textContent = "Você pode parar o resumo semanal do plano. Os e-mails de senha e de segurança continuam.";
+        btn.classList.remove("oculto");
+      } catch (_) {
+        texto.textContent = "Não deu para conferir o link agora.";
+      }
+    }
+
+    btn.addEventListener("click", async () => {
+      btn.disabled = true;
+      try {
+        const r = await fetch(API + "/public/email/descadastrar?token=" + encodeURIComponent(token), { method: "POST" });
+        const data = await r.json();
+        texto.textContent = data.message || "Pronto.";
+        btn.classList.add("oculto");
+      } catch (_) {
+        btn.disabled = false;
+        texto.textContent = "Não deu para desligar agora. Tente de novo.";
+      }
+    });
+
+    iniciar();
+  </script>
+</body>
+</html>

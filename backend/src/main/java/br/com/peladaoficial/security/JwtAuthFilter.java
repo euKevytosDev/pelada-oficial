@@ -36,7 +36,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 || path.contains("/api/debug-auth")
                 || path.endsWith("/api/planos")
                 || path.contains("/api/assinatura/webhook")
-                || path.startsWith("/api/public/sumulas/");
+                || path.startsWith("/api/public/sumulas/")
+                || path.startsWith("/api/public/email/");
     }
 
     @Override
