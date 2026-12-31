@@ -5,8 +5,8 @@ alwaysApply: true
 
 # Monetização
 
-- **Web:** Pelada Oficial Pro via **Mercado Pago**. Teste 7 dias no 1º login. Mensal R$ 39,90 · anual R$ 299,90.
-- **Android (Play):** começa no **grátis** (sem trial automático). Assinatura via **Play Billing** (`reidapelada_pro`, planos `mensal` / `anual`) com oferta de **7 dias grátis** na Play. Validação no backend Oracle (OAuth / credenciais Google).
+- **Web:** Pelada Oficial Pro via **Mercado Pago**. Login **não** libera Pro. Mensal R$ 39,90 · anual R$ 299,90.
+- **Android (Play):** começa no **grátis**. Assinatura via **Play Billing** (`reidapelada_pro`, planos `mensal` / `anual`) com oferta de **7 dias grátis** na Play, só depois da compra. Validação no backend Oracle (OAuth / credenciais Google).
 - **iOS:** só pela web (mesmo login), por enquanto.
 - **Grátis:** elenco, sorteio **até 3 times**, placar, 1 cronômetro, gol, **ver** a súmula no fim. Histórico para ver súmula.
 - **Pro:** **4 e 5 times**, cartões amarelo/vermelho, **desempate nos pênaltis**, **PDF** da súmula, fotos no PDF, relatório do mês.

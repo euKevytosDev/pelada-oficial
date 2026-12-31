@@ -49,7 +49,7 @@ public class AssinaturaService {
                              @Value("${app.assinatura.trial-dias:7}") int trialDias,
                              @Value("${app.assinatura.front-url:https://eukevytosdev.github.io/pelada-oficial/}") String frontUrl,
                              @Value("${app.assinatura.webhook-url:}") String webhookUrl,
-                             @Value("${app.assinatura.pro-cortesia:raiankevin18@gmail.com}") String proCortesia,
+                             @Value("${app.assinatura.pro-cortesia:}") String proCortesia,
                              @Value("${app.assinatura.gratis-teste:teste.gratis.play@reidapelada.app}") String gratisTeste) {
         this.usuarioRepository = usuarioRepository;
         this.mercadoPagoClient = mercadoPagoClient;
@@ -84,36 +84,13 @@ public class AssinaturaService {
             if (!mudou) {
                 mudou = aplicarGratisTeste(usuario);
             }
-            // Web: 7 dias Pro no 1º login. Android: começa grátis; trial fica na oferta da Play.
-            if (!mudou && concederTrialAutomaticoNoCliente()
-                    && usuario.getTrialInicio() == null && !proAtivo(usuario)) {
-                LocalDateTime agora = LocalDateTime.now();
-                usuario.setTrialInicio(agora);
-                usuario.setPlano(PLANO_PRO);
-                usuario.setPlanoExpiraEm(agora.plusDays(trialDias));
-                usuario.setPagamentoOrigem("TRIAL");
-                mudou = true;
-            }
+            // Entrar na conta, na web ou no Android, não libera Pro.
+            // Os 7 dias grátis começam só na compra (oferta da Google Play).
             if (mudou) {
                 usuarioRepository.save(usuario);
             }
         }
         return toMap(usuario);
-    }
-
-    /** Android envia X-Pelada-Client: android — não ganha trial automático no servidor. */
-    private boolean concederTrialAutomaticoNoCliente() {
-        try {
-            var attrs = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
-            if (!(attrs instanceof org.springframework.web.context.request.ServletRequestAttributes servletAttrs)) {
-                return true;
-            }
-            String client = servletAttrs.getRequest().getHeader("X-Pelada-Client");
-            if (client == null || client.isBlank()) return true;
-            return !"android".equalsIgnoreCase(client.trim());
-        } catch (Exception e) {
-            return true;
-        }
     }
 
     public boolean proAtivo(Usuario usuario) {
@@ -136,7 +113,7 @@ public class AssinaturaService {
         }
         if (!mercadoPagoClient.configurado()) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                    "Pagamento na web ainda está sendo ligado. Seu teste Pro já vale por " + trialDias + " dias.");
+                    "Pagamento na web ainda está sendo ligado.");
         }
 
         String externalRef = usuario.getId() + ":" + plano.id();

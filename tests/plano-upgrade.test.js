@@ -36,4 +36,11 @@ describe("tela de upgrade Pro", () => {
     assert.doesNotMatch(js, /Depois ~R\$/);
     assert.doesNotMatch(js, /R\$ 299,90/);
   });
+
+  it("não libera Pro no login da web", () => {
+    assert.doesNotMatch(html, /No 1º login/);
+    assert.doesNotMatch(js, /No 1º login/);
+    assert.match(html, /Entrar na conta não libera o Pro/);
+    assert.match(js, /Entrar na conta não libera o Pro/);
+  });
 });

@@ -36,8 +36,8 @@ const PlanoApp = (() => {
         trialTitulo.textContent = "7 dias grátis na Google Play";
         trialTxt.textContent = "Assine e teste o Pro sem pagar agora. A Play só cobra depois do teste — cancele quando quiser.";
       } else {
-        trialTitulo.textContent = "Teste o Pro sem pagar agora";
-        trialTxt.textContent = "No 1º login você libera 7 dias do kit completo. Cancele quando quiser.";
+        trialTitulo.textContent = "O Pro começa quando você assina";
+        trialTxt.textContent = "Entrar na conta não libera o Pro. Assine para usar o kit completo.";
       }
     }
 
@@ -99,11 +99,11 @@ const PlanoApp = (() => {
     const nativo = typeof isAppNativo === "function" && isAppNativo();
     const msg = mensagem || "Esse recurso faz parte do Pelada Oficial Pro.";
     const trialFaixa = `<div class="paywall-trial" role="status">
-             <p class="paywall-trial-selo">7 dias grátis</p>
-             <p class="paywall-trial-titulo">${nativo ? "Teste na Play sem pagar agora" : "Teste o Pro sem pagar agora"}</p>
+             <p class="paywall-trial-selo">${nativo ? "7 dias grátis" : "Pro na compra"}</p>
+             <p class="paywall-trial-titulo">${nativo ? "Teste na Play sem pagar agora" : "O Pro começa quando você assina"}</p>
              <p class="paywall-trial-txt">${nativo
                ? "Ao assinar, a Google Play libera 7 dias. Só cobra se continuar depois do teste."
-               : "No 1º login o Pro já entra por 7 dias. Cancele quando quiser."}</p>
+               : "Entrar na conta não libera o Pro. Assine para usar o kit completo."}</p>
            </div>`;
     const ancora =
       `<p class="paywall-ancora">Menos de <strong>R$ 2 por jogador</strong> no mês · rachado no grupo</p>`;
@@ -152,14 +152,14 @@ const PlanoApp = (() => {
            <div class="paywall-ofertas">
              <article class="paywall-oferta paywall-oferta-destaque">
                <p class="paywall-tag">Mais vantajoso</p>
-               <p class="paywall-trial-chip">7 dias grátis</p>
+               <p class="paywall-trial-chip">Pagamento anual</p>
                <strong>Anual</strong>
                <p class="paywall-preco">R$ 24,99<span>/mês</span></p>
                <p class="paywall-equiv">Esse valor por mês é no pagamento anual</p>
-               <button type="button" class="btn btn-principal" id="paywall-btn-anual">Começar 7 dias grátis</button>
+               <button type="button" class="btn btn-principal" id="paywall-btn-anual">Assinar anual</button>
              </article>
              <article class="paywall-oferta">
-               <p class="paywall-trial-chip">7 dias grátis</p>
+               <p class="paywall-trial-chip">Pagamento mensal</p>
                <strong>Mensal</strong>
                <p class="paywall-preco">R$ 39,90<span>/mês</span></p>
                <button type="button" class="btn btn-principal" id="paywall-btn-mensal-cartao">Começar no cartão</button>
