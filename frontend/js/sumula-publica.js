@@ -14,7 +14,7 @@ const SumulaPublica = (() => {
     { id: "favoritos", titulo: "Favoritos", texto: "Guarde os destaques e volte neles depois da pelada." },
     { id: "gestao", titulo: "Gestão de pelada", texto: "Monte o elenco, sorteie os times e marque o jogo ao vivo." },
   ];
-  const MARCA = "REI DA PELADA";
+  const MARCA = "PELADA OFICIAL";
   const CTA_BAIXE = "BAIXE O APP";
   const CTA_LOJA = "na Google Play";
   const LARGURA = 1080;

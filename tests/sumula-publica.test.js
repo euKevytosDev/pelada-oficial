@@ -104,13 +104,13 @@ test("súmula pública: categorias do story e iniciais de fallback", () => {
   assert.equal(rodar(c, "SumulaPublica.iniciais('Gil')"), "GI");
   assert.equal(rodar(c, "SumulaPublica.LARGURA"), 1080);
   assert.equal(rodar(c, "SumulaPublica.ALTURA"), 1920);
-  assert.equal(rodar(c, "SumulaPublica.MARCA"), "REI DA PELADA");
+  assert.equal(rodar(c, "SumulaPublica.MARCA"), "PELADA OFICIAL");
   const moldura = rodar(c, "SumulaPublica.molduraPublica(__snap)");
   assert.equal(moldura.campeao, "Azul");
   assert.equal(moldura.artilheiro, "Ana");
   assert.equal(moldura.garcom, "Caio");
   assert.equal(moldura.goleiro, "Gil");
-  assert.equal(moldura.marca, "REI DA PELADA");
+  assert.equal(moldura.marca, "PELADA OFICIAL");
   assert.equal(rodar(c, "SumulaPublica.pdfDisponivel(__snap)"), false);
   c.__snap.pdf = { temFotos: true, paginas: 2 };
   assert.equal(rodar(c, "SumulaPublica.pdfDisponivel(__snap)"), true);
@@ -213,7 +213,7 @@ test("súmula pública: nome livre vira Campeão e cards mudam por destaque", ()
     globalAlpha: 1,
   };
   rodar(c, "SumulaPublica.desenharStory(__ctxTexto, __snap, 'geral', null, '')");
-  assert.ok(textos.includes("REI DA PELADA"));
+  assert.ok(textos.includes("PELADA OFICIAL"));
   assert.ok(textos.includes("BAIXE O APP"));
   assert.ok(textos.includes("na Google Play"));
   assert.ok(textos.includes("ANA") || textos.includes("Ana"));

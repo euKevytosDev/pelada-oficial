@@ -355,7 +355,7 @@ const StoriesPelada = (() => {
     ctx.textAlign = "center";
     ctx.fillStyle = "rgba(245, 197, 24, 0.92)";
     ctx.font = "700 26px 'Barlow Condensed', sans-serif";
-    ctx.fillText("REI DA PELADA", meio, yTitulo);
+    ctx.fillText("PELADA OFICIAL", meio, yTitulo);
     ctx.fillStyle = "#f5c518";
     ctx.font = "700 34px 'Barlow Condensed', sans-serif";
     ctx.fillText("TIME CAMPEÃO", meio, yTitulo + (compacto ? 36 : 48));
@@ -424,7 +424,7 @@ const StoriesPelada = (() => {
     ctx.textAlign = "center";
     ctx.fillStyle = "rgba(245, 197, 24, 0.92)";
     ctx.font = "700 26px 'Barlow Condensed', sans-serif";
-    ctx.fillText("REI DA PELADA", meio, TOPO);
+    ctx.fillText("PELADA OFICIAL", meio, TOPO);
     ctx.fillStyle = "#f5c518";
     ctx.font = "700 36px 'Barlow Condensed', sans-serif";
     ctx.fillText(String(destaque.titulo || "").toUpperCase(), meio, TOPO + 52);
