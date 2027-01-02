@@ -345,7 +345,7 @@ test("409 ao Finalizar sem nada a perder: a súmula vai sozinha", async () => {
 
 /* ---------- falha passageira ---------- */
 
-test("rede caindo: nenhum alerta, a faixa informa e o reenvio é agendado", async () => {
+test("rede caindo: nenhum alerta, a faixa fica oculta e o reenvio é agendado", async () => {
   const t = jogando();
   const esperas = [];
   t.c.setTimeout = (_fn, ms) => esperas.push(ms);
@@ -353,8 +353,8 @@ test("rede caindo: nenhum alerta, a faixa informa e o reenvio é agendado", asyn
   assert.equal(await t.r("sincronizarJogoAgora()"), false);
   assert.deepEqual([...t.r("toasts")], []);
   assert.deepEqual(esperas, [20000]);
-  assert.equal(t.c.document.getElementById("txt-faixa-envio").textContent, "Salvo neste celular. Enviaremos para a conta em instantes.");
+  assert.equal(t.c.document.getElementById("faixa-envio").classList.contains("oculto"), true);
   t.c.navigator.onLine = false;
   t.r("atualizarFaixaEnvio()");
-  assert.match(t.c.document.getElementById("txt-faixa-envio").textContent, /quando a internet voltar\.$/);
+  assert.equal(t.c.document.getElementById("faixa-envio").classList.contains("oculto"), true);
 });

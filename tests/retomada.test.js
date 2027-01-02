@@ -361,21 +361,23 @@ function emPartida(t) {
 }
 const esperar = () => new Promise((r) => setImmediate(r));
 
-test("faixa: aparece ao finalizar a rodada e só some com a confirmação", async () => {
+test("faixa: envio pendente fica em silêncio até a confirmação", async () => {
   const t = app(conta(), { sync: 0 });
   emPartida(t);
   assert.equal(t.visivel("faixa-envio"), false);
   await t.r("finalizarPartidaAtual()");
   await esperar();
-  assert.equal(t.visivel("faixa-envio"), true);
-  assert.match(t.el("txt-faixa-envio").textContent, /^Salvo neste celular\. Enviaremos para a conta em instantes\.$/);
+  assert.equal(t.visivel("faixa-envio"), false);
+  assert.equal(t.r("!!lerSyncJogoPendente()"), true);
 
   await t.r("sincronizarJogoAgora()");
-  assert.equal(t.visivel("faixa-envio"), true);
+  assert.equal(t.visivel("faixa-envio"), false);
+  assert.equal(t.r("!!lerSyncJogoPendente()"), true);
 
   t.falhas = {};
   await t.r("sincronizarJogoAgora()");
   assert.equal(t.visivel("faixa-envio"), false);
+  assert.equal(t.r("!!lerSyncJogoPendente()"), false);
   assert.equal(t.enviados[0].partidas.length, 1);
 });
 
@@ -401,7 +403,8 @@ test("faixa: rodada finalizada durante um envio continua pendente até ir també
   soltar({});
   await primeiro;
   await esperar();
-  assert.equal(t.visivel("faixa-envio"), true);
+  assert.equal(t.visivel("faixa-envio"), false);
+  assert.equal(t.r("!!lerSyncJogoPendente()"), true);
 });
 
 test("faixa: não aparece para jogo de outra pelada nem na súmula", async () => {
@@ -427,7 +430,7 @@ async function finalizarPelada(t) {
   return envio;
 }
 
-test("súmula offline: aviso e faixa dizem que o envio está pendente", async () => {
+test("súmula offline: envio pendente fica em silêncio", async () => {
   const t = app(conta(), { sync: 0 });
   t.c.navigator.onLine = false;
   jogoLocal(t);
@@ -436,28 +439,27 @@ test("súmula offline: aviso e faixa dizem que o envio está pendente", async ()
   // Já na abertura da súmula, sem esperar o envio falhar
   assert.equal(t.tela(), "tela-fim");
   assert.match(t.toasts().at(-1), /^Pelada finalizada$/);
-  assert.equal(t.visivel("faixa-envio"), true);
-  assert.match(t.el("txt-faixa-envio").textContent, /^Súmula salva neste celular\. Enviaremos para a conta quando a internet voltar\.$/);
+  assert.equal(t.visivel("faixa-envio"), false);
+  assert.equal(t.r("lerFilaSyncEncerrar().length"), 1);
   assert.equal(t.visivel("status-sync-fim"), false);
 
   await t.r("sincronizarEncerrarPendente()");
-  assert.equal(t.visivel("faixa-envio"), true);
+  assert.equal(t.visivel("faixa-envio"), false);
   assert.equal(t.visivel("status-sync-fim"), false);
 });
 
-test("súmula offline: o reenvio some com a faixa e mostra que está na conta", async () => {
+test("súmula offline: o reenvio leva à conta em silêncio", async () => {
   const t = app(conta(), { sync: 0 });
   await finalizarPelada(t);
   await t.r("sincronizarEncerrarPendente()");
-  assert.equal(t.visivel("faixa-envio"), true);
+  assert.equal(t.visivel("faixa-envio"), false);
 
   t.falhas = {};
   t.r("PeladaAPI.sincronizarCompleta = async () => ({ pelada: { id: 7, nome: 'Local' } })");
   await t.r("sincronizarEncerrarPendente()");
   assert.equal(t.r("lerFilaSyncEncerrar().length"), 0);
   assert.equal(t.visivel("faixa-envio"), false);
-  assert.equal(t.visivel("status-sync-fim"), true);
-  assert.equal(t.el("status-sync-fim").textContent, "Salvo na sua conta.");
+  assert.equal(t.visivel("status-sync-fim"), false);
   assert.equal(t.tela(), "tela-fim");
 });
 
@@ -468,10 +470,12 @@ test("súmula: envio em andamento e envio que falha com internet", async () => {
   t.r("PeladaAPI.sincronizarCompleta = () => __envio");
   const envio = finalizarPelada(t);
   await esperar();
-  assert.match(t.el("txt-faixa-envio").textContent, /Enviando para a conta/);
+  assert.equal(t.visivel("faixa-envio"), false);
+  assert.equal(t.visivel("status-sync-fim"), false);
   falharEnvio(new Error("sem rede"));
   await envio;
-  assert.match(t.el("txt-faixa-envio").textContent, /Enviaremos para a conta/);
+  assert.equal(t.visivel("faixa-envio"), false);
+  assert.equal(t.visivel("status-sync-fim"), false);
 });
 
 test("súmula: a faixa não aparece ao abrir outra, já salva na conta", async () => {

@@ -1028,7 +1028,7 @@ const quandoEnvia = () =>
     ? "Enviaremos para a conta quando a internet voltar."
     : "Enviaremos para a conta em instantes.";
 
-/** Faixa discreta enquanto o jogo aberto, ou a súmula na tela, ainda não foi confirmado pela conta. */
+/** O envio normal é silencioso: a faixa só aparece quando algo depende do usuário. */
 function atualizarFaixaEnvio() {
   const faixa = document.getElementById("faixa-envio");
   if (!faixa) return;
@@ -1037,12 +1037,14 @@ function atualizarFaixaEnvio() {
   const local = TELAS_COM_FAIXA.includes(telaAtivaId()) ? jogoLocalAberto() : null;
   const naoCoube = !!local && LocalJogo.temNaoGravado();
   const jogo = !!marca && !!local?.peladaId && String(local.peladaId) === String(marca.peladaId);
-  // O envio é trabalho do app: a Home só fala do que depende do usuário
   const conflito = !sumula && jogo && !!marca.conflito;
-  const mostrar = !!sumula || naoCoube || (jogo && (conflito || telaAtivaId() !== "tela-inicio"));
+  const enviando = sumula ? !!_envioFilaEncerrar : !!_envioJogo;
+  const recusaFim = statusFim.estado === "erro" && statusFim.texto !== SUMULA_NA_ESPERA ? statusFim.texto : "";
+  const recusa = sumula ? recusaFim : jogo && marca.recusa;
+  const mostrar = naoCoube || conflito || (!!recusa && (!!sumula || telaAtivaId() !== "tela-inicio"));
   faixa.classList.toggle("oculto", !mostrar);
   // Na súmula, a faixa e o texto de status diriam a mesma coisa
-  document.getElementById("status-sync-fim")?.classList.toggle("oculto", !!sumula || !statusFim.estado);
+  document.getElementById("status-sync-fim")?.classList.toggle("oculto", !!sumula || !recusaFim);
   if (!mostrar) return;
   // Abaixo do "voltar"/título da tela: acima dele, empurraria texto branco para o fundo claro
   const topo = [
@@ -1052,19 +1054,12 @@ function atualizarFaixaEnvio() {
   ].pop();
   if (topo && topo.nextElementSibling !== faixa) topo.after(faixa);
 
-  const enviando = sumula ? !!_envioFilaEncerrar : !!_envioJogo;
-  const onde = sumula
-    ? "Súmula salva neste celular."
-    : naoCoube
-      ? "Memória do celular cheia: não feche o app."
-      : "Salvo neste celular.";
-  const recusa = sumula ? statusFim.estado === "erro" && statusFim.texto : jogo && marca.recusa;
+  const onde = naoCoube ? "Memória do celular cheia: não feche o app." : "Salvo neste celular.";
   let texto = `${onde} ${quandoEnvia()}`;
-  if (enviando && navigator.onLine !== false) texto = `${onde} Enviando para a conta…`;
-  else if (conflito) texto = `${onde} Esta pelada também mudou em outro aparelho.`;
+  if (conflito) texto = `${onde} Esta pelada também mudou em outro aparelho.`;
   else if (recusa) texto = sumula ? recusa : `${onde} Falta enviar para a conta: ${recusa}`;
   document.getElementById("txt-faixa-envio").textContent = texto;
-  faixa.dataset.estado = naoCoube || conflito || recusa ? "atencao" : enviando ? "enviando" : "pendente";
+  faixa.dataset.estado = "atencao";
   document.getElementById("btn-escolher-versao").classList.toggle("oculto", !conflito || enviando);
 }
 
@@ -1097,15 +1092,9 @@ function atualizarStatusSyncFim(estadoSync, texto) {
   const el = document.getElementById("status-sync-fim");
   if (!el) return;
   el.classList.remove("oculto", "ok", "erro", "enviando");
-  if (estadoSync === "ok") {
-    el.classList.add("ok");
-    el.textContent = "Salvo na sua conta.";
-  } else if (estadoSync === "enviando") {
-    el.classList.add("enviando");
-    el.textContent = "Súmula salva neste celular. Enviando para a conta…";
-  } else if (estadoSync === "erro") {
+  if (estadoSync === "erro" && texto && texto !== SUMULA_NA_ESPERA) {
     el.classList.add("erro");
-    el.textContent = texto || `Súmula salva neste celular. ${quandoEnvia()}`;
+    el.textContent = texto;
   } else {
     el.classList.add("oculto");
     el.textContent = "";
@@ -1691,7 +1680,7 @@ function atualizarStatusElenco(tipo, texto) {
     sujo: "Alterações não salvas",
     salvando: "Salvando na sua conta…",
     ok: "Elenco salvo na sua conta",
-    offline: "Salvo neste celular. Enviaremos para a conta quando a internet voltar.",
+    offline: "Elenco salvo",
     erro: "Salvo neste celular. Falta enviar para a conta: toque em Salvar elenco.",
     semEspaco: "Memória cheia e sem conexão com a conta: o elenco ainda NÃO foi salvo. Mantenha esta tela aberta e tente de novo.",
   };
@@ -2916,7 +2905,7 @@ async function salvarTimesTemporariamente() {
     const soNoCelular = !ok && falhaPassageira(erro) && !LocalJogo.temNaoGravado();
     if (!ok && !soNoCelular) throw erro || new Error("Nada para salvar — sorteie os times de novo");
     limparOcultarContinuar();
-    toast(ok ? "Times salvos! Pode fechar o app" : `Times salvos neste celular. ${quandoEnvia()}`);
+    toast("Times salvos! Pode fechar o app");
   } finally {
     if (btn) btn.disabled = false;
   }

@@ -232,7 +232,7 @@ test("Salvar times sem rede: ficam no celular, sem alerta, e continuam pendentes
   t.syncs()[0].cair();
   await p;
   assert.equal(t.pendente().peladaId, 7);
-  assert.match(t.toasts().at(-1), /^Times salvos neste celular\. Enviaremos/);
+  assert.match(t.toasts().at(-1), /^Times salvos! Pode fechar o app$/);
 });
 
 test("nada mudou desde a confirmação: não envia de novo", async () => {
