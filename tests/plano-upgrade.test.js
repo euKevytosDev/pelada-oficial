@@ -14,11 +14,11 @@ describe("tela de upgrade Pro", () => {
     assert.match(html, /Receber convites do Pro por e-mail/);
   });
 
-  it("lista até 4 times e foto personalizada para stories", () => {
+  it("lista até 4 times e deixa o stories fora do Pro", () => {
     assert.match(html, /Até 4 times no sorteio/);
-    assert.match(html, /Foto personalizada para stories/);
+    assert.doesNotMatch(html, /Foto personalizada para stories|stories com foto/);
     assert.match(js, /Até 4 times no sorteio/);
-    assert.match(js, /Foto personalizada para stories/);
+    assert.doesNotMatch(js, /Foto personalizada para stories|stories com foto/);
     assert.doesNotMatch(html, /4 e 5 times/);
     assert.doesNotMatch(js, /4 e 5 times/);
     assert.doesNotMatch(html, /Faça o upgrade para liberar/);

@@ -1,12 +1,10 @@
 /**
  * Stories da partida: foto + moldura com campeão, artilheiro, garçom e goleiro.
- * Foto vertical sai em 1080×1920. Foto horizontal sai em 1920×1080.
+ * A arte é sempre vertical (1080×1920). Foto horizontal entra inteira no meio dela.
  */
 const StoriesPelada = (() => {
   const LARGURA = 1080;
   const ALTURA = 1920;
-  const LARGURA_H = 1920;
-  const ALTURA_H = 1080;
   const MARCA = "Pelada Oficial";
   const TOPO = 128;
   const BASE_MARCA = 1736;
@@ -177,11 +175,8 @@ const StoriesPelada = (() => {
     return Number(largura) > Number(altura);
   }
 
-  function tamanhoDaArte(img) {
-    if (fotoEhHorizontal(img?.width, img?.height)) {
-      return { largura: LARGURA_H, altura: ALTURA_H, horizontal: true };
-    }
-    return { largura: LARGURA, altura: ALTURA, horizontal: false };
+  function tamanhoDaArte() {
+    return { largura: LARGURA, altura: ALTURA };
   }
 
   function escolherArquivo() {
@@ -252,6 +247,21 @@ const StoriesPelada = (() => {
       sy = (img.height - sh) / 2;
     }
     ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+  }
+
+  function desenharFoto(ctx, img) {
+    if (!img) return fundoSemFoto(ctx);
+    if (!fotoEhHorizontal(img.width, img.height)) return desenharCover(ctx, img, 0, 0, LARGURA, ALTURA);
+    fundoSemFoto(ctx);
+    const w = LARGURA - 120;
+    const h = Math.round((w * img.height) / img.width);
+    const x = (LARGURA - w) / 2;
+    const y = Math.round(900 - h / 2);
+    ctx.save();
+    roundRect(ctx, x, y, w, h, 24);
+    ctx.clip();
+    ctx.drawImage(img, x, y, w, h);
+    ctx.restore();
   }
 
   function cortarTexto(ctx, texto, max) {
@@ -377,8 +387,7 @@ const StoriesPelada = (() => {
   }
 
   function desenharVertical(ctx, img, dados) {
-    if (img) desenharCover(ctx, img, 0, 0, LARGURA, ALTURA);
-    else fundoSemFoto(ctx);
+    desenharFoto(ctx, img);
     faixa(ctx, LARGURA, 0, 500, "rgba(7, 26, 20, 0.78)", "rgba(7, 26, 20, 0)");
     faixa(ctx, LARGURA, 1180, 740, "rgba(7, 26, 20, 0)", "rgba(7, 26, 20, 0.92)");
     moldura(ctx, 28, 28, LARGURA - 56, ALTURA - 56, 36);
@@ -404,8 +413,7 @@ const StoriesPelada = (() => {
   }
 
   function desenharDestaque(ctx, img, destaque) {
-    if (img) desenharCover(ctx, img, 0, 0, LARGURA, ALTURA);
-    else fundoSemFoto(ctx);
+    desenharFoto(ctx, img);
     faixa(ctx, LARGURA, 0, 520, "rgba(7, 26, 20, 0.8)", "rgba(7, 26, 20, 0)");
     faixa(ctx, LARGURA, 1120, 800, "rgba(7, 26, 20, 0)", "rgba(7, 26, 20, 0.94)");
     moldura(ctx, 28, 28, LARGURA - 56, ALTURA - 56, 36);
@@ -452,20 +460,11 @@ const StoriesPelada = (() => {
     marca(ctx, LARGURA, BASE_MARCA, 36);
   }
 
-  function desenharHorizontal(ctx, img, dados) {
-    desenharCover(ctx, img, 0, 0, LARGURA_H, ALTURA_H);
-    faixa(ctx, LARGURA_H, 0, 280, "rgba(7, 26, 20, 0.78)", "rgba(7, 26, 20, 0)");
-    faixa(ctx, LARGURA_H, 680, 400, "rgba(7, 26, 20, 0)", "rgba(7, 26, 20, 0.92)");
-    moldura(ctx, 24, 24, LARGURA_H - 48, ALTURA_H - 48, 28);
-    cabecalhoCampeao(ctx, dados, 56, LARGURA_H, true);
-    premios(ctx, dados, 820, LARGURA_H, 148);
-    marca(ctx, LARGURA_H, 1024, 32);
-  }
-
   function escalaDaFoto(img) {
     if (!img) return 1;
-    const tam = tamanhoDaArte(img);
-    const nativa = Math.max(img.width / tam.largura, img.height / tam.altura, 1);
+    const nativa = fotoEhHorizontal(img.width, img.height)
+      ? Math.max(img.width / LARGURA, 1)
+      : Math.max(img.width / LARGURA, img.height / ALTURA, 1);
     return Math.min(2, nativa);
   }
 
@@ -481,16 +480,13 @@ const StoriesPelada = (() => {
     ctx.imageSmoothingQuality = "high";
     ctx.scale(escala, escala);
     const dados = dadosDoResumo(resumo);
-    if (tam.horizontal) desenharHorizontal(ctx, img, dados);
-    else desenharVertical(ctx, img, dados);
+    desenharVertical(ctx, img, dados);
     return canvas;
   }
 
   async function montarArteDestaque(img, resumo, categoria) {
     if (document.fonts?.ready) await document.fonts.ready;
-    const escala = img
-      ? Math.min(2, Math.max(1, Math.max(img.width / LARGURA, img.height / ALTURA, 1)))
-      : 1;
+    const escala = escalaDaFoto(img);
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(LARGURA * escala);
     canvas.height = Math.round(ALTURA * escala);
@@ -572,12 +568,11 @@ const StoriesPelada = (() => {
     return "download";
   }
 
-  function abrirPreview(url, horizontal) {
+  function abrirPreview(url) {
     const modal = document.getElementById("modal-stories");
     const img = document.getElementById("stories-preview");
     if (!modal || !img) return;
     img.src = url;
-    img.classList.toggle("horizontal", !!horizontal);
     modal.classList.remove("oculto");
   }
 
@@ -595,26 +590,8 @@ const StoriesPelada = (() => {
       const cat = CATEGORIAS.find((c) => c.id === categoria);
       titulo.textContent = cat && cat.id !== "geral" ? cat.titulo : "Stories da partida";
     }
-    document.getElementById("btn-stories-trocar")?.classList.toggle("oculto", !temPro());
-    abrirPreview(previewUrl, canvas.width > canvas.height);
+    abrirPreview(previewUrl);
     return arteAtual;
-  }
-
-  function temPro() {
-    return typeof PlanoApp !== "undefined" && PlanoApp.temPro();
-  }
-
-  function pedirProParaFoto() {
-    if (typeof PlanoApp !== "undefined") {
-      PlanoApp.exigirPro("Foto personalizada para stories faz parte do Pelada Oficial Pro.");
-    } else if (typeof toast === "function") {
-      toast("Foto personalizada para stories faz parte do Pelada Oficial Pro.");
-    }
-  }
-
-  async function gerarSemFoto(resumo) {
-    const canvas = await montarArte(null, resumo);
-    return publicarCanvas(canvas, resumo, "geral");
   }
 
   async function gerarComArquivo(file, resumo) {
@@ -642,11 +619,6 @@ const StoriesPelada = (() => {
       const img = await carregarArquivo(file);
       return gerarDestaqueComImagem(img, resumo, categoria);
     }
-    const src = fotoDaCategoria(categoria);
-    if (src) {
-      const img = await carregarImagem(src);
-      return gerarDestaqueComImagem(img, resumo, categoria);
-    }
     return gerarDestaqueComImagem(null, resumo, categoria);
   }
 
@@ -658,13 +630,11 @@ const StoriesPelada = (() => {
     const modal = document.getElementById("modal-stories-tipo");
     const lista = document.getElementById("stories-tipos");
     if (!modal || !lista) {
-      return iniciarGeral(resumo);
+      return iniciarComFoto(resumo, "geral");
     }
     const cats = categoriasDisponiveis(resumo);
     lista.innerHTML = cats
       .map((c) => {
-        const temFoto = c.id !== "geral" && !!fotoDaCategoria(c.id);
-        const dica = c.id === "geral" ? c.nome : `${c.nome}${temFoto ? "" : " · sem foto"}`;
         const seguro = (t) =>
           String(t || "")
             .replace(/&/g, "&amp;")
@@ -672,31 +642,24 @@ const StoriesPelada = (() => {
             .replace(/"/g, "&quot;");
         return `<button type="button" class="stories-tipo" data-stories-tipo="${c.id}">
           <strong>${seguro(c.titulo)}</strong>
-          <span>${seguro(dica)}</span>
+          <span>${seguro(c.nome)}</span>
         </button>`;
       })
       .join("");
     modal.classList.remove("oculto");
   }
 
-  async function iniciarGeral(resumo) {
-    if (!temPro()) {
-      const gerar = () => gerarSemFoto(resumo);
-      if (typeof comLoading === "function") await comLoading(gerar, "Montando o stories...");
-      else await gerar();
-      return;
-    }
-    const file = await escolherArquivo();
-    if (!file) return;
-    const gerar = () => gerarComArquivo(file, resumo);
-    if (typeof comLoading === "function") await comLoading(gerar, "Montando o stories...");
-    else await gerar();
+  function montar(file, resumo, categoria) {
+    const gerar = () =>
+      categoria === "geral" ? gerarComArquivo(file, resumo) : gerarDestaque(resumo, categoria, file);
+    return typeof comLoading === "function" ? comLoading(gerar, "Montando o stories...") : gerar();
   }
 
-  async function iniciarDestaque(resumo, categoria) {
-    const gerar = () => gerarDestaque(resumo, categoria);
-    if (typeof comLoading === "function") await comLoading(gerar, "Montando o stories...");
-    else await gerar();
+  /** Vale para qualquer plano: escolheu o stories, escolhe a foto. */
+  async function iniciarComFoto(resumo, categoria) {
+    const file = await escolherArquivo();
+    if (!file) return;
+    await montar(file, resumo, categoria);
   }
 
   async function iniciar(resumo) {
@@ -716,29 +679,19 @@ const StoriesPelada = (() => {
       return;
     }
     categoriaAtual = id || "geral";
-    if (categoriaAtual === "geral") await iniciarGeral(resumo);
-    else await iniciarDestaque(resumo, categoriaAtual);
+    await iniciarComFoto(resumo, categoriaAtual);
   }
 
   async function trocarFotoAtual() {
-    if (!temPro()) {
-      pedirProParaFoto();
-      return;
-    }
     fecharPreview();
     const resumo = resumoAtual || (typeof estado !== "undefined" ? estado.resumoAtual : null);
     if (!resumo) return;
     const file = await escolherArquivo();
     if (!file) {
-      if (arteAtual) abrirPreview(arteAtual.dataUrl, false);
+      if (arteAtual) abrirPreview(arteAtual.dataUrl);
       return;
     }
-    const gerar =
-      categoriaAtual === "geral"
-        ? () => gerarComArquivo(file, resumo)
-        : () => gerarDestaque(resumo, categoriaAtual, file);
-    if (typeof comLoading === "function") await comLoading(gerar, "Montando o stories...");
-    else await gerar();
+    await montar(file, resumo, categoriaAtual);
   }
 
   async function compartilharAtual() {
@@ -797,6 +750,7 @@ const StoriesPelada = (() => {
     gerarComArquivo,
     gerarDestaque,
     iniciar,
+    escolherCategoria,
     ligar,
     escalaDaFoto,
     MARCA,

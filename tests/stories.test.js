@@ -34,19 +34,16 @@ test("stories: lê campeão, artilheiro, garçom e goleiro da súmula", () => {
   assert.equal(rodar(c, "StoriesPelada.MARCA"), "Pelada Oficial");
 });
 
-test("stories: foto larga vira layout horizontal", () => {
+test("stories: a arte é sempre vertical, mesmo com foto larga", () => {
   const c = stories();
   assert.equal(rodar(c, "StoriesPelada.fotoEhHorizontal(1600, 900)"), true);
   assert.equal(rodar(c, "StoriesPelada.fotoEhHorizontal(900, 1600)"), false);
   assert.equal(rodar(c, "StoriesPelada.fotoEhHorizontal(1000, 1000)"), false);
-  const horizontal = rodar(c, "StoriesPelada.tamanhoDaArte({ width: 1600, height: 900 })");
-  const vertical = rodar(c, "StoriesPelada.tamanhoDaArte({ width: 900, height: 1600 })");
-  assert.equal(horizontal.horizontal, true);
-  assert.equal(horizontal.largura, 1920);
-  assert.equal(horizontal.altura, 1080);
-  assert.equal(vertical.horizontal, false);
-  assert.equal(vertical.largura, 1080);
-  assert.equal(vertical.altura, 1920);
+  for (const foto of ["{ width: 1600, height: 900 }", "{ width: 900, height: 1600 }"]) {
+    const tam = rodar(c, `StoriesPelada.tamanhoDaArte(${foto})`);
+    assert.equal(tam.largura, 1080);
+    assert.equal(tam.altura, 1920);
+  }
 });
 
 test("stories: foto grande sobe a resolução da arte sem passar de 2x", () => {
@@ -55,7 +52,7 @@ test("stories: foto grande sobe a resolução da arte sem passar de 2x", () => {
   assert.equal(rodar(c, "StoriesPelada.escalaDaFoto({ width: 900, height: 1600 })"), 1);
   assert.equal(rodar(c, "StoriesPelada.escalaDaFoto({ width: 2160, height: 3840 })"), 2);
   assert.equal(rodar(c, "StoriesPelada.escalaDaFoto({ width: 4000, height: 6000 })"), 2);
-  assert.equal(rodar(c, "StoriesPelada.escalaDaFoto({ width: 1600, height: 900 })"), 1);
+  assert.equal(rodar(c, "StoriesPelada.escalaDaFoto({ width: 1000, height: 600 })"), 1);
   assert.equal(rodar(c, "StoriesPelada.escalaDaFoto({ width: 3840, height: 2160 })"), 2);
 });
 
@@ -110,4 +107,25 @@ test("stories: destaque individual lê nome, métrica, pelada e organizador", ()
   const camp = rodar(c, "StoriesPelada.dadosDoDestaque(__resumo, 'campeao')");
   assert.equal(camp.nome, "Azul");
   assert.equal(camp.detalhe, "7 pts");
+});
+
+test("stories: sem Pro, escolher qualquer opção abre a seleção de foto", async () => {
+  const c = stories();
+  rodar(c, `
+    var PlanoApp = { temPro: () => false, exigirPro: () => { throw new Error("paywall"); } };
+    var aberturas = 0;
+    document.body = { appendChild() {} };
+    window.addEventListener = () => {};
+    document.createElement = () => ({
+      style: {},
+      ouvintes: {},
+      addEventListener(ev, fn) { this.ouvintes[ev] = fn; },
+      remove() {},
+      click() { aberturas++; this.ouvintes.cancel(); },
+    });
+  `);
+  await rodar(c, "StoriesPelada.iniciar({ pelada: { nome: 'Terça' }, premios: { artilheiro: { nome: 'Ana' } } })");
+  await rodar(c, "StoriesPelada.escolherCategoria('artilheiro')");
+  await rodar(c, "StoriesPelada.escolherCategoria('geral')");
+  assert.equal(rodar(c, "aberturas"), 2);
 });

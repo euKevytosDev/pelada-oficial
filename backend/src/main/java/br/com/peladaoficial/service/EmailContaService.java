@@ -47,7 +47,7 @@ public class EmailContaService {
                 "Conta criada",
                 "<p>Olá, " + EmailLayout.escapar(nome) + ".</p>"
                         + "<p>Sua conta no app Pelada Oficial está pronta. Dá para montar o elenco, sortear os times e acompanhar o placar no celular.</p>"
-                        + "<p>O jogo continua grátis com até 3 times. O Pro libera até 4 times, cartões, pênaltis, PDF da súmula, foto nos stories e o relatório do mês.</p>"
+                        + "<p>O jogo continua grátis com até 3 times. O Pro libera até 4 times, cartões, pênaltis, PDF da súmula e o relatório do mês.</p>"
                         + EmailLayout.botao(frontUrl, "Abrir o Pelada Oficial"),
                 rodapePadrao()
         );
@@ -107,7 +107,7 @@ public class EmailContaService {
                 "Pro ativado",
                 "<p>Olá, " + EmailLayout.escapar(primeiroNome(usuario)) + ".</p>"
                         + "<p>O Pelada Oficial Pro está ativo nesta conta." + EmailLayout.escapar(prazo) + "</p>"
-                        + "<p>Já dá para usar até 4 times, cartões, pênaltis, PDF da súmula com fotos, stories com foto e o relatório do mês.</p>"
+                        + "<p>Já dá para usar até 4 times, cartões, pênaltis, PDF da súmula com fotos e o relatório do mês.</p>"
                         + EmailLayout.botao(frontUrl, "Abrir o Pelada Oficial"),
                 rodapePadrao()
         );
@@ -146,7 +146,7 @@ public class EmailContaService {
                         + "<a href=\"" + EmailLayout.escapar(desc) + "\" style=\"color:#0b3d2e;\">Parar os convites do Pro</a>."
                         + "<br>" + rodapePadrao()
         );
-        String texto = "O Pelada Oficial Pro libera até 4 times, cartões, pênaltis, PDF, stories com foto e relatório do mês.\n"
+        String texto = "O Pelada Oficial Pro libera até 4 times, cartões, pênaltis, PDF e relatório do mês.\n"
                 + frontUrl + "\nParar os convites: " + desc;
         envio.enviar(usuario.getEmail(), "Convite ao Pelada Oficial Pro", html, texto);
         usuario.setUltimoEmailSemanalEm(agora);
@@ -162,7 +162,7 @@ public class EmailContaService {
 
     private String blocoBeneficios(Usuario usuario) {
         if (proAtivo(usuario)) {
-            return "<p>No Pro você segue com até 4 times, cartões, pênaltis, PDF com fotos, stories com foto e relatório do mês.</p>";
+            return "<p>No Pro você segue com até 4 times, cartões, pênaltis, PDF com fotos e relatório do mês.</p>";
         }
         return "<p>No grátis: elenco, sorteio até 3 times, placar, gol e súmula na tela. "
                 + "O Pro custa R$ 39,90 por mês, ou R$ 24,99 por mês no pagamento anual, e libera o kit completo do organizador.</p>";

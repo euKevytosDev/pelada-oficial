@@ -114,7 +114,6 @@ const PlanoApp = (() => {
              <li>Cartões amarelo e vermelho</li>
              <li>Desempate nos pênaltis</li>
              <li>PDF da súmula com fotos</li>
-             <li>Foto personalizada para stories</li>
              <li>Relatório do mês (artilheiro, cartões, luva…)</li>
            </ul>`;
     const corpo = nativo
@@ -340,7 +339,7 @@ const PlanoApp = (() => {
     const lead = document.getElementById("pago-ok-lead");
     if (!lead) return;
     if (a.proAtivo && a.expiraEmTexto) {
-      lead.textContent = `Pelada Oficial Pro ativo até ${a.expiraEmTexto}. Aproveite até 4 times, cartões, pênaltis, PDF, stories com foto e relatório.`;
+      lead.textContent = `Pelada Oficial Pro ativo até ${a.expiraEmTexto}. Aproveite até 4 times, cartões, pênaltis, PDF e relatório.`;
     } else if (a.proAtivo) {
       lead.textContent = "Sua conta já está com o Pelada Oficial Pro ativo. Aproveite os recursos do organizador.";
     } else {
