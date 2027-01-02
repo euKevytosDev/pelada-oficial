@@ -31,6 +31,8 @@ const PlanoApp = (() => {
     document.getElementById("plano-aviso-cortesia")?.classList.toggle("oculto", !a.cortesia);
     const trialTitulo = document.getElementById("plano-trial-titulo");
     const trialTxt = document.getElementById("plano-trial-txt");
+    const trialSelo = document.querySelector("#plano-trial .plano-trial-selo");
+    if (trialSelo) trialSelo.textContent = nativo ? "7 dias grátis" : "Pro na compra";
     if (trialTitulo && trialTxt) {
       if (nativo) {
         trialTitulo.textContent = "7 dias grátis na Google Play";
